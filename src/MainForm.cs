@@ -141,7 +141,7 @@ namespace ReplayClip
             meterTimer = new PostTimer(this) { Interval = 33 };
             meterTimer.Tick += (s, e) => UpdateMeters();
             meterTimer.Start();
-            Activated += (s, e) => { if (!scanning && Visible) Rescan(); };
+            Activated += (s, e) => { if (!scanning && Visible) Rescan(true); };
         }
 
         // UI-Aufrufe aus Hintergrund-Threads: Solange das Fenster noch kein Handle hat, meldet InvokeRequired
@@ -509,9 +509,15 @@ namespace ReplayClip
 
         // ---------------- Bibliothek laden / filtern ----------------
 
-        void Rescan()
+        void Rescan() { Rescan(false); }
+
+        string lastScanSig;
+
+        /// <summary>Bibliothek neu einlesen. onlyIfChanged: beim Zurückwechseln ins Fenster nur neu aufbauen, wenn sich
+        /// auf der Platte etwas geändert hat – kein Flackern, keine Einflug-Animation, keine Arbeit.</summary>
+        void Rescan(bool onlyIfChanged)
         {
-            if (scanning) { rescanAgain = true; return; }
+            if (scanning) { if (!onlyIfChanged) rescanAgain = true; return; }
             scanning = true;
             var roots = new List<string> { LibraryRoot() };
             foreach (var d in settings.ExtraDirs)
@@ -526,8 +532,13 @@ namespace ReplayClip
                 {
                     try { foreach (var it in Library.Scan(root, pats)) if (seen.Add(it.Path)) items.Add(it); } catch { }
                 }
+                long h = items.Count;
+                foreach (var it in items) h = h * 31 + it.Path.GetHashCode() * 7 + it.Size.GetHashCode() + it.Date.Ticks.GetHashCode();
+                string sig = string.Join("|", roots.ToArray()) + "#" + settings.LibView + "#" + h;
                 OnUi(() =>
                 {
+                    if (onlyIfChanged && sig == lastScanSig && !rescanAgain) { scanning = false; return; }
+                    lastScanSig = sig;
                     all = items;
                     scanning = false;
                     RebuildNav();

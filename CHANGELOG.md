@@ -3,6 +3,18 @@
 Neue Einträge immer oben einfügen. Der Abschnitt mit der passenden Versionsnummer wird beim Release
 automatisch als Beschreibung übernommen und in der App beim Update angezeigt.
 
+## 26.12.1
+**Neues Versionsschema:** Jahr.Monat.Nummer – 26.12.1 ist das erste Release im Dezember 2026. Updates von 2.x kommen ganz normal an.
+
+- **Pegelanzeige ruhig statt zappelig**: VU-artige Glättung (schnell hoch, sanft runter), Spitzenmarke bleibt kurz stehen und sinkt dann langsam.
+- **Einblendung unten rechts verschwindet wieder zuverlässig**: Maus drauf hält sie nur an (max. 6 s), Drüberwischen setzt den Timer nicht mehr zurück.
+- **Schnellere, flüssigere Oberfläche**:
+  - Kopfzeile zeichnet in ruhigen Momenten nur noch die Pegel bzw. den blinkenden Status neu statt der ganzen Leiste; Hintergrund-Verlauf wird zwischengespeichert.
+  - Kein ständiges Neuzeichnen mehr, wenn Rewind aus ist.
+  - Textmaße und Schriften werden zwischengespeichert (vorher bei jedem Bild neu berechnet).
+  - Zurückwechseln ins Fenster baut die Bibliothek nur noch neu auf, wenn sich auf der Platte etwas geändert hat – kein Flackern, keine erneute Einflug-Animation.
+  - Knöpfe oben werden nicht mehr zweimal pro Sekunde neu ausgerichtet.
+
 ## 2.5.2
 - **Mini-Anzeige im Spiel** (Sound & Hinweise › Einblendungen, an/aus): kleine Pille in einer wählbaren Ecke – „REWIND“, „SPEICHERT …“ oder „REC 12:34“. Klickt durch, stiehlt keinen Fokus. Sichtbar im randlosen Fenstermodus (nicht bei exklusivem Vollbild).
 - **Mehr Sound in der Oberfläche**: dezente Klicks beim Navigieren, Umschalten Rewind/Aufnahme, Schaltern (an/aus klingen verschieden), Knöpfen, Öffnen/Schließen von Einstellungen und Editor, Löschen – plus ein Start-Sound zur Animation. Abschaltbar und in 4 Lautstärken (Sound & Hinweise). Clip-Sounds werden nie davon unterbrochen.

@@ -201,6 +201,19 @@ namespace ReplayClip
             catch { return false; }
         }
 
+        // Schneller Zugriff ohne String-Bau (wird beim Zeichnen sehr oft aufgerufen)
+        static readonly Dictionary<long, Font> fast = new Dictionary<long, Font>();
+        static long FKey(int kind, float size, int style) { return ((long)kind << 40) | ((long)style << 32) | (uint)(int)Math.Round(size * 100); }
+        static Font Fast(int kind, float size, int style, Func<Font> make)
+        {
+            long k = FKey(kind, size, style);
+            Font r;
+            if (fast.TryGetValue(k, out r)) return r;
+            r = make();
+            fast[k] = r;
+            return r;
+        }
+
         static Font Make(string key, Func<Font> f)
         {
             Font r;
@@ -211,22 +224,25 @@ namespace ReplayClip
         /// <summary>Normale Schrift (in Punkt).</summary>
         public static Font F(float size, FontStyle style = FontStyle.Regular)
         {
-            return Make("r" + size + style, () => privRegular != null ? new Font(privRegular, size, style) : new Font(famRegular, size, style));
+            Font hit; if (fast.TryGetValue(FKey(1, size, (int)style), out hit)) return hit;
+            return Fast(1, size, (int)style, () => Make("r" + size + style, () => privRegular != null ? new Font(privRegular, size, style) : new Font(famRegular, size, style)));
         }
 
         public static Font Medium(float size)
         {
-            return Make("m" + size, () => privMedium != null ? new Font(privMedium, size) : new Font(famMedium, size));
+            Font hit; if (fast.TryGetValue(FKey(2, size, 0), out hit)) return hit;
+            return Fast(2, size, 0, () => Make("m" + size, () => privMedium != null ? new Font(privMedium, size) : new Font(famMedium, size)));
         }
 
         public static Font Semi(float size)
         {
-            return Make("s" + size, () =>
+            Font hit; if (fast.TryGetValue(FKey(3, size, 0), out hit)) return hit;
+            return Fast(3, size, 0, () => Make("s" + size, () =>
             {
                 if (privSemi != null) return new Font(privSemi, size);
                 if (privRegular != null) return new Font(privRegular, size, FontStyle.Bold);
                 return famSemi == famRegular ? new Font(famRegular, size, FontStyle.Bold) : new Font(famSemi, size);
-            });
+            }));
         }
 
         public static Font Mono(float size)

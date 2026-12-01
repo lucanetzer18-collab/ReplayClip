@@ -362,10 +362,19 @@ namespace ReplayClip
             TextRenderer.DrawText(g, Theme.Icon(name), Theme.IconFont(size), r, c, Center);
         }
 
+        static readonly Dictionary<string, Size> measureCache = new Dictionary<string, Size>();
+
+        /// <summary>Textgröße – zwischengespeichert (Messen über GDI ist teuer und passiert sonst in jedem Bild).</summary>
         public static Size Measure(string s, Font f)
         {
             if (string.IsNullOrEmpty(s)) return new Size(0, f.Height);
-            return TextRenderer.MeasureText(s, f, new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
+            string key = s + "\u0001" + f.Name + "\u0001" + f.SizeInPoints + "\u0001" + (int)f.Style;
+            Size sz;
+            if (measureCache.TryGetValue(key, out sz)) return sz;
+            sz = TextRenderer.MeasureText(s, f, new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
+            if (measureCache.Count > 4000) measureCache.Clear();
+            measureCache[key] = sz;
+            return sz;
         }
     }
 
@@ -387,9 +396,9 @@ namespace ReplayClip
         float ripple = -1;
         PointF ripplePt;
 
-        public FxKind Kind { get { return kind; } set { kind = value; Invalidate(); } }
-        public string IconName { get { return icon; } set { icon = value; if (AutoSize) PerformLayoutSafe(); Invalidate(); } }
-        public string Hint { get { return hint; } set { hint = value; if (AutoSize) PerformLayoutSafe(); Invalidate(); } }
+        public FxKind Kind { get { return kind; } set { if (kind == value) return; kind = value; Invalidate(); } }
+        public string IconName { get { return icon; } set { if (icon == value) return; icon = value; if (AutoSize) PerformLayoutSafe(); Invalidate(); } }
+        public string Hint { get { return hint; } set { if (hint == value) return; hint = value; if (AutoSize) PerformLayoutSafe(); Invalidate(); } }
         /// <summary>Kürzel-Pille ausblenden (z.B. wenn das Fenster schmal ist).</summary>
         public bool HideHint { get { return hideHint; } set { if (hideHint == value) return; hideHint = value; Invalidate(); } }
         bool hideHint;
@@ -1777,7 +1786,8 @@ namespace ReplayClip
         readonly Tween slide, ypos;
         double shownAt;
         float progress;
-        bool closing;
+        bool closing, hovered;
+        double paused, lastTick = -1;   // Zeit, die die Maus darauf lag (pausiert – setzt aber nie zurück)
 
         Toast(Form host, string title, string text, string icon, Color color, Image thumb, Action click)
         {
@@ -1828,7 +1838,11 @@ namespace ReplayClip
         bool Tick()
         {
             if (IsDisposed) return false;
-            double age = Anim.Now - shownAt;
+            double now = Anim.Now;
+            // Maus drauf = kurz anhalten (zum Lesen/Klicken), aber höchstens 6 s – Drüberwischen verlängert nichts.
+            if (lastTick >= 0 && hovered && paused < 6) paused += now - lastTick;
+            lastTick = now;
+            double age = now - shownAt - paused;
             const double life = 4.2;
             progress = (float)Math.Min(1, age / life);
             Invalidate(new Rectangle(0, Height - Theme.S(3), Width, Theme.S(3)));
@@ -1847,7 +1861,8 @@ namespace ReplayClip
 
         void Close() { closing = true; slide.To(0); }
 
-        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); shownAt = Math.Max(shownAt, Anim.Now - 1.0); }
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hovered = true; }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hovered = false; }
 
         protected override void OnClick(EventArgs e)
         {
