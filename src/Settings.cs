@@ -111,6 +111,8 @@ namespace ReplayClip
         public bool ClipLimitProtect = true;   // Favoriten und Clips mit Tags nie automatisch löschen                // Bibliothek zeigt: 0 = Clips, 1 = Aufnahmen, 2 = Screenshots
         public bool OnboardingDone = false;    // Kurzanleitung beim ersten Start gezeigt
         public bool RewindPaused = false;      // Rewind-Puffer pausiert (Einstellungen)
+        public int CloseNotice = 0;            // Fenster schließen: 0 = Einblendung (Ecke wie Clip-Einblendung), 1 = Windows-Benachrichtigung, 2 = nichts
+        public bool StartAnimation = true;     // Animation beim ersten Öffnen des Fensters
         public int BufferStore = 0;            // Puffer-Ort: 0 = automatisch (RAM wenn genug frei), 1 = Arbeitsspeicher, 2 = Platte/SSD
         public bool AutoAppsOnly = false;      // Rewind nur, wenn eines der Programme läuft
         public string AutoApps = "";           // z.B. "discord;valorant" (Prozessnamen, ';'-getrennt)
@@ -279,6 +281,8 @@ namespace ReplayClip
             w("OnboardingDone", OnboardingDone);
             w("RewindPaused", RewindPaused);
             w("BufferStore", BufferStore);
+            w("CloseNotice", CloseNotice);
+            w("StartAnimation", StartAnimation);
             w("AutoAppsOnly", AutoAppsOnly);
             w("AutoApps", AutoApps);
             w("RecordDir", RecordDir);
@@ -462,6 +466,8 @@ namespace ReplayClip
             s.OnboardingDone = GetBool(d, "OnboardingDone", false);
             s.RewindPaused = GetBool(d, "RewindPaused", false);
             s.BufferStore = Math.Max(0, Math.Min(2, GetInt(d, "BufferStore", 0)));
+            s.CloseNotice = Math.Max(0, Math.Min(2, GetInt(d, "CloseNotice", 0)));
+            s.StartAnimation = GetBool(d, "StartAnimation", true);
             s.AutoAppsOnly = GetBool(d, "AutoAppsOnly", false);
             s.AutoApps = GetStr(d, "AutoApps", "");
             s.RecordDir = GetStr(d, "RecordDir", s.RecordDir);

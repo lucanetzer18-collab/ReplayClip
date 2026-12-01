@@ -432,17 +432,19 @@ namespace ReplayClip
         {
             if (tip == null)
             {
-                tip = new ToolTip { OwnerDraw = true, InitialDelay = 450, ReshowDelay = 100, AutoPopDelay = 8000 };
+                tip = new ToolTip { OwnerDraw = true, InitialDelay = 450, ReshowDelay = 100, AutoPopDelay = 20000 };
                 tip.Popup += (s, e) =>
                 {
-                    var sz = TextRenderer.MeasureText(tip.GetToolTip(e.AssociatedControl), Theme.F(8.5f));
-                    e.ToolTipSize = new Size(sz.Width + Theme.S(16), sz.Height + Theme.S(10));
+                    // lange Erklärungen umbrechen (max. ~360 px breit)
+                    var sz = TextRenderer.MeasureText(tip.GetToolTip(e.AssociatedControl), Theme.F(8.5f), new Size(Theme.S(360), 0), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+                    e.ToolTipSize = new Size(sz.Width + Theme.S(20), sz.Height + Theme.S(14));
                 };
                 tip.Draw += (s, e) =>
                 {
                     e.Graphics.Clear(Theme.Panel2);
                     using (var p = new Pen(Theme.Border)) e.Graphics.DrawRectangle(p, 0, 0, e.Bounds.Width - 1, e.Bounds.Height - 1);
-                    TextRenderer.DrawText(e.Graphics, e.ToolTipText, Theme.F(8.5f), e.Bounds, Theme.Text, Gfx.Center);
+                    var r = new Rectangle(Theme.S(10), Theme.S(7), e.Bounds.Width - Theme.S(20), e.Bounds.Height - Theme.S(14));
+                    TextRenderer.DrawText(e.Graphics, e.ToolTipText, Theme.F(8.5f), r, Theme.Text, TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.Left);
                 };
             }
             tip.SetToolTip(c, text);

@@ -3,6 +3,11 @@
 Neue Einträge immer oben einfügen. Der Abschnitt mit der passenden Versionsnummer wird beim Release
 automatisch als Beschreibung übernommen und in der App beim Update angezeigt.
 
+## 2.5.1
+- **Schließen ohne Windows-Benachrichtigung**: Beim Schließen des Fensters erscheint jetzt eine kleine Einblendung in der Ecke („ReplayClip läuft im Hintergrund“ + Tastenkürzel) – gleiche Ecke wie die Clip-Einblendung. Einstellbar unter Allgemein › Fenster schließen (Einblendung / Windows-Benachrichtigung / kein Hinweis).
+- **Startanimation** beim ersten Öffnen des Fensters: Logo-Ring zieht sich auf, Aufnahme-Punkt springt auf, dann gleitet alles nach oben weg (~1 s, Klick überspringt). Abschaltbar unter Allgemein; bei „Animationen aus“ automatisch aus.
+- **Erklärungen beim Überfahren** in den Einstellungen: Maus auf eine Beschriftung, ein Feld oder einen Schalter zeigt, was die Option macht und wann sie sinnvoll ist.
+
 ## 2.5.0
 - **Tags, Favoriten und Schnitte gehen nicht mehr verloren** (auch nicht beim Update): Die Infos werden jetzt doppelt gespeichert – in `%LOCALAPPDATA%\ReplayClip\bibliothek.txt` **und** versteckt direkt in jedem Bibliotheks-Ordner (`.replayclip-bibliothek.txt`, bleibt bei den Videos – auch nach Neuinstallation oder anderem Laufwerksbuchstaben). Laden mit mehreren Versuchen und Rückfall auf Sicherungen; solange nicht sicher geladen wurde, wird nie gespeichert. Dazu `.bak` und tägliche Sicherungen unter `Sicherungen\`. Einträge von gerade nicht erreichbaren Laufwerken bleiben erhalten.
 - **Rewind nach Sperren/Standby sofort wieder da**: ReplayClip merkt Entsperren und Aufwachen und startet die Erfassung direkt neu – kein Warten mehr bis zu 5 Minuten. Ein **Wächter** prüft jede Sekunde, ob wirklich Bilder ankommen; hängt FFmpeg (oder bricht eine Tonleitung ab – „Pipe geschlossen“), wird automatisch neu gestartet.

@@ -243,6 +243,7 @@ namespace ReplayClip
             }
             BuildNav("");
             Shown += (o, e) => ShowPageByName(startPage ?? pageInfo[0][0]);
+            ApplyHints(this);
         }
 
         TextBox txtFind;
@@ -284,6 +285,108 @@ namespace ReplayClip
             if (current != null)
                 for (int j = 0; j < items.Count; j++) if (items[j].Value != null && pages[int.Parse(items[j].Value)] == current) sel = j;
             nav.SetItems(items, sel);
+        }
+
+        // ---------------- Erklärungen beim Überfahren ----------------
+
+        static readonly Dictionary<string, string> Hints = new Dictionary<string, string>
+        {
+            { "Monitor", "Welcher Bildschirm aufgenommen wird. Bei mehreren Monitoren den wählen, auf dem du spielst." },
+            { "Bildrate", "Bilder pro Sekunde. 60 ist flüssig und ein guter Standard; 120/144 nur für sehr schnelle Spiele – kostet mehr Leistung und Platz." },
+            { "Encoder", "Wer das Video komprimiert. Grafikkarte (NVIDIA/AMD/Intel) kostet fast keine Spiel-Leistung; „Prozessor“ nur als Notlösung." },
+            { "Codec", "H.264 läuft überall (Discord, Handy, WhatsApp). HEVC ist ca. 30–40 % kleiner bei gleicher Qualität, wird aber nicht überall abgespielt." },
+            { "Bitrate", "Datenmenge pro Sekunde = Qualität und Dateigröße. 1080p60: 20–30 Mbit/s gut, 40–50 sehr gut. Mehr Bitrate = größere Clips und mehr Puffer-Speicher." },
+            { "Pufferlänge", "So viele Minuten hält Rewind ständig bereit. Beim Speichern landet genau dieser Zeitraum im Clip." },
+            { "Puffer-Ort", "Wo die letzten Minuten zwischengespeichert werden. Arbeitsspeicher schont die SSD (keine Dauer-Schreiblast), braucht aber RAM. Automatisch nimmt RAM, wenn höchstens ein Viertel davon gebraucht wird." },
+            { "Programme", "Prozessnamen wie im Task-Manager, ohne .exe, mit ; getrennt – z.B. discord; valorant. Läuft eins davon, startet Rewind." },
+            { "Puffer-Ordner", "Nur wenn der Puffer auf der Platte liegt: hier landen die 2-s-Stücke. Am besten eine schnelle SSD mit etwas Platz." },
+            { "Clips speichern in", "Hauptordner für deine Rewind-Clips. Darunter legt ReplayClip je nach Ordnerstruktur Spiel- oder Monatsordner an." },
+            { "Ordnerstruktur", "Wie Clips einsortiert werden – z.B. ein Ordner pro Spiel/App. Spiel-Ordner erscheinen links unter „Spiele & Apps“." },
+            { "Weitere Ordner", "Zusätzliche Ordner (z.B. eine zweite Platte), die in der Bibliothek mit angezeigt werden – alles wie ein großer Pool." },
+            { "Speicherlimit", "Ab dieser Größe werden die ältesten Clips automatisch gelöscht. 0 = aus." },
+            { "Speicherplatz", "Wie viel Platz deine Clips gerade belegen und wie viel auf der Platte noch frei ist." },
+            { "Vorschau", "Vorschau in der Bibliothek, wenn du mit der Maus über einen Clip fährst." },
+            { "Nach dem Schneiden", "Was nach dem Speichern eines Schnitts passiert – z.B. Editor schließen oder Ordner öffnen." },
+            { "„Für Discord“", "Zielgröße für „Für Discord“-Export. Der Clip wird so komprimiert, dass er unter dieses Upload-Limit passt." },
+            { "Clip speichern", "Tastenkürzel, das die letzten Minuten als Clip speichert. Funktioniert auch im Spiel. Esc = Taste entfernen." },
+            { "Aufnahme an/aus", "Startet/stoppt eine Dauer-Aufnahme. Esc = Taste entfernen." },
+            { "Screenshot", "Tastenkürzel für einen Screenshot des aktuellen Bildschirms." },
+            { "Controller", "Tastenkombination am Gamepad, die einen Clip speichert – praktisch auf dem Sofa." },
+            { "Format", "PNG = verlustfrei und größer, JPG = kleiner, minimal schlechter." },
+            { "Ordner", "Speicherort für diese Dateien." },
+            { "Lautstärke", "Lautstärke der ReplayClip-Sounds (nicht die der Aufnahme)." },
+            { "Clip gespeichert", "Sound, der beim erfolgreichen Speichern eines Clips gespielt wird." },
+            { "Position", "In welcher Bildschirmecke die kurzen Einblendungen erscheinen (Clip gespeichert, läuft im Hintergrund …)." },
+            { "Primärfarbe", "Hauptfarbe der Oberfläche (Knöpfe, Markierungen)." },
+            { "Sekundärfarbe", "Zweite Farbe für Verläufe und Akzente." },
+            { "Schriftart", "Schrift der Oberfläche. Wird nach einem Neustart übernommen." },
+            { "Fenster schließen", "Was beim Schließen des Fensters passiert: ReplayClip läuft im Infobereich (Tray) weiter. Hier wählst du, ob und wie das angezeigt wird." },
+            { "ffmpeg.exe", "FFmpeg macht die eigentliche Aufnahme. „Herunterladen“ richtet es automatisch ein." },
+            { "Gerät", "Mikrofon oder Ausgabegerät, das auf dieser Spur aufgenommen wird." },
+            { "Quelle", "Was auf dieser Spur landet: ein Gerät (z.B. Mikrofon) oder nur bestimmte Apps (z.B. Discord, Spiel)." },
+            { "Apps", "Nur der Ton dieser Programme kommt auf die Spur – so kannst du Discord und Spiel getrennt lauter/leiser machen." },
+            { "Name", "Name der Spur – erscheint im Editor und in Schnittprogrammen." },
+            { "GitHub-Repo", "Woher Updates kommen. Normalerweise nicht ändern." },
+            { "Protokoll", "Log mit allem, was ReplayClip tut – hilfreich bei Fehlern." },
+            { "Diagnose", "Kopiert Systeminfos und die letzten Log-Zeilen – zum Weitergeben bei Problemen." },
+            // Schalter (Anfang des Textes reicht)
+            { "Mauszeiger aufnehmen", "Zeigt den Mauszeiger im Video. In Spielen meist aus, für Tutorials an." },
+            { "Rewind pausieren", "Hält Rewind an, ohne in den Aufnahme-Modus zu wechseln – kein FFmpeg, keine Last." },
+            { "Puffer nach dem Speichern leeren", "An: jeder Clip enthält nur die Zeit seit dem letzten Clip – keine doppelten Szenen. Aus: immer die vollen letzten Minuten." },
+            { "Rewind nur, wenn", "Rewind läuft nur, solange eines der Programme offen ist. Spart Strom, RAM und SSD, wenn du nicht spielst." },
+            { "Screenshot auch in die Zwischenablage", "Danach direkt mit Strg+V in Discord & Co. einfügen." },
+            { "Favoriten und Clips mit Tags nie", "Schützt markierte Clips vor dem automatischen Löschen durch das Speicherlimit." },
+            { "Vorschau beim Überfahren", "Maus über einen Clip = kleine Vorschau; links/rechts bewegen spult durch den Clip." },
+            { "Warnton", "Kurzer Fehlerton, wenn ein Clip nicht gespeichert werden konnte – damit du es im Spiel merkst." },
+            { "Kurze Einblendung", "Kleines Fenster über dem Spiel, wenn ein Clip gespeichert wurde. Klickt durch und stiehlt keinen Fokus." },
+            { "Zusätzlich Windows-Benachrichtigung", "Zeigt zusätzlich eine Windows-Benachrichtigung (landet auch im Info-Center)." },
+            { "Mit Windows starten", "ReplayClip startet beim Anmelden automatisch im Hintergrund." },
+            { "Beim Start nur im Infobereich", "Startet ohne Fenster – nur das Tray-Symbol unten rechts." },
+            { "Startanimation", "Kurze Animation, wenn du das Fenster zum ersten Mal öffnest." },
+            { "Automatisch nach Updates suchen", "Fragt GitHub beim Start und alle 6 Stunden nach einer neuen Version und meldet sich dann." },
+            { "Rauschunterdrückung", "Filtert gleichmäßige Geräusche wie Lüfter oder Rauschen aus dieser Spur. Kaum CPU-Last." },
+        };
+
+        static string HintFor(string text, bool prefix)
+        {
+            if (string.IsNullOrEmpty(text)) return null;
+            string h;
+            if (Hints.TryGetValue(text.Trim(), out h)) return h;
+            if (prefix) foreach (var kv in Hints) if (kv.Key.Length >= 8 && text.StartsWith(kv.Key, StringComparison.CurrentCultureIgnoreCase)) return kv.Value;
+            return null;
+        }
+
+        /// <summary>Allen Zeilen-Beschriftungen, ihren Eingabefeldern und den Schaltern eine Erklärung beim Überfahren geben.</summary>
+        static void ApplyHints(Control root)
+        {
+            foreach (Control c in root.Controls)
+            {
+                var tl = c as TableLayoutPanel;
+                if (tl != null)
+                {
+                    foreach (Control x in tl.Controls)
+                    {
+                        var lb = x as Label;
+                        if (lb == null || tl.GetColumn(lb) != 0) continue;
+                        string h = HintFor(lb.Text, false);
+                        if (h == null) continue;
+                        lb.Cursor = Cursors.Help;
+                        Tips.Set(lb, h);
+                        var field = tl.GetControlFromPosition(1, tl.GetRow(lb));
+                        if (field != null) SetDeep(field, h);
+                    }
+                }
+                var tg = c as FxToggle;
+                if (tg != null) { string h = HintFor(tg.Text, true); if (h != null) Tips.Set(tg, h); }
+                ApplyHints(c);
+            }
+        }
+
+        static void SetDeep(Control c, string h)
+        {
+            if (!(c is FlowLayoutPanel || c is Panel) || c.Controls.Count == 0) Tips.Set(c, h);
+            foreach (Control x in c.Controls)
+                if (!(x is Button)) SetDeep(x, h);   // Knöpfe behalten ihre eigene Beschriftung
         }
 
         void ShowPageByName(string name)
@@ -959,6 +1062,16 @@ namespace ReplayClip
             chkAutoBuffer = new FxToggle { Text = "Replay-Buffer beim Programmstart automatisch aktivieren" };
             chkMinimized = new FxToggle { Text = "Beim Start nur im Infobereich (Tray) starten" };
             foreach (var c in new[] { chkAutostart, chkMinimized }) Ui.Row(beh, null, c);
+            var cmbClose = Ui.Combo(Px(340));
+            cmbClose.Items.Add("Kleine Einblendung in der Ecke");
+            cmbClose.Items.Add("Windows-Benachrichtigung (einmal)");
+            cmbClose.Items.Add("Kein Hinweis");
+            cmbClose.SelectedIndex = settings.CloseNotice;
+            cmbClose.SelectedIndexChanged += (s, e) => { settings.CloseNotice = cmbClose.SelectedIndex; settings.Save(); };
+            Ui.Row(beh, "Fenster schließen", cmbClose);
+            var chkSplash = new FxToggle { Text = "Startanimation beim ersten Öffnen des Fensters", Checked = settings.StartAnimation };
+            chkSplash.CheckedChanged += (s, e) => { settings.StartAnimation = chkSplash.Checked; settings.Save(); };
+            Ui.Row(beh, null, chkSplash);
             Stack(page, Ui.Group("Verhalten", beh));
             chkAutostart.CheckedChanged += (s, e) => { if (!loading) SetAutostart(chkAutostart.Checked); };
             chkAutoBuffer.CheckedChanged += (s, e) => { if (!loading) { settings.StartBufferOnLaunch = chkAutoBuffer.Checked; settings.Save(); } };

@@ -82,6 +82,7 @@ namespace ReplayClip
             recorder = new Recorder(() => settings);
             Thumbnailer.FfmpegPath = () => Ffmpeg.Find(settings);
             Library.RootsProvider = AllLibraryRoots;
+            Shown += (s, e) => { if (settings.StartAnimation) StartSplash.Play(this); };
             Microsoft.Win32.SystemEvents.SessionSwitch += OnSessionSwitch;
             Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerMode;
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
@@ -1396,10 +1397,19 @@ namespace ReplayClip
                 e.Cancel = true;
                 Hide();
                 TrimMemorySoon();
-                if (!balloonShown)
+                string hk = HotkeyBox.Format(settings.SaveHotkeyMods, settings.SaveHotkeyKey);
+                if (settings.CloseNotice == 0)
+                {
+                    // dezent in der Ecke statt Windows-Benachrichtigung (gleiche Ecke wie die Clip-Einblendung)
+                    Rectangle scr;
+                    try { scr = Screen.FromRectangle(Bounds).WorkingArea; } catch { scr = Screen.PrimaryScreen.WorkingArea; }
+                    try { OverlayToast.ShowMessage("ReplayClip läuft im Hintergrund", (settings.Mode == 1 ? "Aufnahme: " + HotkeyBox.Format(settings.ToggleHotkeyMods, settings.ToggleHotkeyKey) : "Clip speichern: " + hk) + "  ·  Tray-Symbol öffnet", Theme.Secondary, scr, settings.OverlayPos); }
+                    catch (Exception ex) { Log.Warn("Einblendung: " + ex.Message); }
+                }
+                else if (settings.CloseNotice == 1 && !balloonShown)
                 {
                     balloonShown = true;
-                    updateBalloon = false; tray.ShowBalloonTip(3000, "ReplayClip läuft weiter", "Das Programm ist im Infobereich. Speichern mit " + HotkeyBox.Format(settings.SaveHotkeyMods, settings.SaveHotkeyKey) + ".", ToolTipIcon.Info);
+                    updateBalloon = false; tray.ShowBalloonTip(3000, "ReplayClip läuft weiter", "Das Programm ist im Infobereich. Speichern mit " + hk + ".", ToolTipIcon.Info);
                 }
                 return;
             }

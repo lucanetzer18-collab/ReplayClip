@@ -1874,6 +1874,121 @@ namespace ReplayClip
         }
     }
 
+    /// <summary>
+    /// Startanimation beim ersten Öffnen: Logo-Ring zieht sich auf, Punkt springt auf, Schriftzug blendet ein,
+    /// dann gleitet die Fläche nach oben weg und gibt die Oberfläche frei (~1,2 s). Klick überspringt.
+    /// </summary>
+    public sealed class StartSplash : Control
+    {
+        double t0;
+        bool closing;
+        const double Draw = 0.85, Out = 0.38;
+
+        StartSplash()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.Opaque, true);
+            Cursor = Cursors.Hand;
+        }
+
+        public static void Play(Form f)
+        {
+            if (!Anim.Enabled || f == null || f.IsDisposed) return;
+            var s = new StartSplash { Bounds = new Rectangle(0, 0, f.ClientSize.Width, f.ClientSize.Height), Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top };
+            f.Controls.Add(s);
+            s.BringToFront();
+            s.t0 = Anim.Now;
+            s.Click += (o, e) => { if (Anim.Now - s.t0 < Draw) s.t0 = Anim.Now - Draw; };
+            Anim.Run(s.Step);
+        }
+
+        double Age { get { return (Anim.Now - t0) * Anim.Factor; } }
+
+        bool Step()
+        {
+            if (IsDisposed || Parent == null) return false;
+            double a = Age;
+            if (a >= Draw + Out)
+            {
+                var p = Parent;
+                p.Controls.Remove(this);
+                Dispose();
+                return false;
+            }
+            if (a > Draw)
+            {
+                closing = true;
+                double k = Anim.EaseOut((float)Math.Min(1, (a - Draw) / Out));
+                int h = Parent.ClientSize.Height;
+                Top = -(int)(h * k * k);   // erst langsam, dann zügig nach oben weg
+            }
+            Invalidate();
+            return true;
+        }
+
+        static float Ease(double x) { x = Math.Max(0, Math.Min(1, x)); return (float)(1 - Math.Pow(1 - x, 3)); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            int W = Width, H = Height;
+            double a = Age;
+            using (var b = new LinearGradientBrush(new Rectangle(0, 0, W, H + 1), Gfx.Light(Theme.Bg, 0.02f), Theme.Bg, 90f)) g.FillRectangle(b, 0, 0, W, H);
+
+            float cx = W / 2f, cy = H / 2f - Theme.S(24);
+            // weicher Glow hinter dem Logo
+            float glow = Ease(a / 0.6);
+            using (var path = new GraphicsPath())
+            {
+                float gr = Theme.S(220);
+                path.AddEllipse(cx - gr, cy - gr, gr * 2, gr * 2);
+                using (var pb = new PathGradientBrush(path))
+                {
+                    pb.CenterColor = Gfx.Alpha(Theme.Accent, (int)(46 * glow));
+                    pb.SurroundColors = new[] { Color.FromArgb(0, 0, 0, 0) };
+                    g.FillPath(pb, path);
+                }
+            }
+
+            float R = Theme.S(46);
+            var rr = new RectangleF(cx - R, cy - R, R * 2, R * 2);
+            using (var p = new Pen(Theme.Panel2, Theme.S(7))) g.DrawEllipse(p, rr);
+            float sweep = 300 * Ease(a / 0.55);
+            float rot = (float)(-240 + 180 * Ease(a / 0.7));
+            if (sweep > 1)
+                using (var gb = Gfx.Gradient(rr, Theme.Accent, Theme.Secondary, 45))
+                using (var p = new Pen(gb, Theme.S(7)))
+                {
+                    p.StartCap = p.EndCap = LineCap.Round;
+                    g.DrawArc(p, rr, rot, sweep);
+                }
+            // Aufnahme-Punkt: springt mit leichtem Überschwingen auf
+            double d = (a - 0.3) / 0.3;
+            if (d > 0)
+            {
+                double x = Math.Min(1, d);
+                float pop = (float)(1 + 0.35 * Math.Sin(x * Math.PI) * (1 - x * 0.4));
+                float dr = Theme.S(13) * Ease(x) * pop;
+                using (var b = new SolidBrush(Gfx.Alpha(Theme.Rec, (int)(60 * Ease(x))))) g.FillEllipse(b, cx - dr * 1.9f, cy - dr * 1.9f, dr * 3.8f, dr * 3.8f);
+                using (var b = new SolidBrush(Theme.Rec)) g.FillEllipse(b, cx - dr, cy - dr, dr * 2, dr * 2);
+            }
+            // Schriftzug + Version
+            float tf = Ease((a - 0.35) / 0.35);
+            if (tf > 0)
+            {
+                int dy = (int)((1 - tf) * Theme.S(14));
+                var tr = new Rectangle(0, (int)(cy + R + Theme.S(22)) + dy, W, Theme.S(44));
+                TextRenderer.DrawText(g, "ReplayClip", Theme.Semi(24f), tr, Gfx.Lerp(Theme.Bg, Theme.Text, tf), Gfx.Center);
+                var vr = new Rectangle(0, tr.Bottom + Theme.S(2), W, Theme.S(22));
+                TextRenderer.DrawText(g, "Version " + Program.Version, Theme.F(9.5f), vr, Gfx.Lerp(Theme.Bg, Theme.TextDim, tf), Gfx.Center);
+            }
+            // Akzentlinie unten, die beim Wegschieben sichtbar ist
+            if (closing)
+                using (var gb = Gfx.Gradient(new RectangleF(0, H - Theme.S(3), W, Theme.S(3)), Theme.Accent, Theme.Secondary, 0))
+                    g.FillRectangle(gb, 0, H - Theme.S(3), W, Theme.S(3));
+        }
+    }
+
     /// <summary>Einblendung über allen Fenstern (auch über Spielen im randlosen Fenstermodus), klickt durch, stiehlt keinen Fokus.</summary>
     public sealed class OverlayToast : Form
     {
