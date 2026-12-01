@@ -3,6 +3,12 @@
 Neue Einträge immer oben einfügen. Der Abschnitt mit der passenden Versionsnummer wird beim Release
 automatisch als Beschreibung übernommen und in der App beim Update angezeigt.
 
+## 2.5.2
+- **Mini-Anzeige im Spiel** (Sound & Hinweise › Einblendungen, an/aus): kleine Pille in einer wählbaren Ecke – „REWIND“, „SPEICHERT …“ oder „REC 12:34“. Klickt durch, stiehlt keinen Fokus. Sichtbar im randlosen Fenstermodus (nicht bei exklusivem Vollbild).
+- **Mehr Sound in der Oberfläche**: dezente Klicks beim Navigieren, Umschalten Rewind/Aufnahme, Schaltern (an/aus klingen verschieden), Knöpfen, Öffnen/Schließen von Einstellungen und Editor, Löschen – plus ein Start-Sound zur Animation. Abschaltbar und in 4 Lautstärken (Sound & Hinweise). Clip-Sounds werden nie davon unterbrochen.
+- **Startanimation auch beim erneuten Öffnen** über die Windows-Suche, das Startmenü oder eine Verknüpfung (wenn ReplayClip schon im Hintergrund lief). An/aus unter Allgemein.
+- **Spiele & Apps löschen**: Rechtsklick auf den Ordner › Löschen … – alle Ordner dieses Spiels (auch in Monats- und weiteren Bibliotheks-Ordnern) wandern mit Inhalt in den Papierkorb, vorher Abfrage mit Anzahl und Größe.
+
 ## 2.5.1
 - **Schließen ohne Windows-Benachrichtigung**: Beim Schließen des Fensters erscheint jetzt eine kleine Einblendung in der Ecke („ReplayClip läuft im Hintergrund“ + Tastenkürzel) – gleiche Ecke wie die Clip-Einblendung. Einstellbar unter Allgemein › Fenster schließen (Einblendung / Windows-Benachrichtigung / kein Hinweis).
 - **Startanimation** beim ersten Öffnen des Fensters: Logo-Ring zieht sich auf, Aufnahme-Punkt springt auf, dann gleitet alles nach oben weg (~1 s, Klick überspringt). Abschaltbar unter Allgemein; bei „Animationen aus“ automatisch aus.

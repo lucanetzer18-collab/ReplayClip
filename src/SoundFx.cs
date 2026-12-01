@@ -35,6 +35,37 @@ namespace ReplayClip
         const int Rate = 44100;
         static readonly Dictionary<string, byte[]> cache = new Dictionary<string, byte[]>();
         static SoundPlayer player;
+        static SoundPlayer uiPlayer;
+        static DateTime lastMain = DateTime.MinValue;
+        /// <summary>Liefert die aktuellen Einstellungen (für Oberflächen-Sounds aus beliebigen Controls).</summary>
+        public static Func<Settings> UiSettings;
+
+        /// <summary>
+        /// Dezente Oberflächen-Sounds (Navigation, Umschalter, Knöpfe …). Unterbricht nie einen „echten“ Sound
+        /// (Clip gespeichert usw.), der gerade erst gespielt wurde.
+        /// </summary>
+        public static void Ui(string kind)
+        {
+            try
+            {
+                var f = UiSettings;
+                var s = f == null ? null : f();
+                if (s == null || !s.UiSounds || s.UiSoundVolume <= 0) return;
+                if ((DateTime.UtcNow - lastMain).TotalSeconds < 1.6) return;
+                string key = "ui_" + kind + "|" + s.UiSoundVolume;
+                byte[] wav;
+                if (!cache.TryGetValue(key, out wav))
+                {
+                    wav = Synth("ui_" + kind, s.UiSoundVolume / 100f);
+                    if (wav == null) return;
+                    cache[key] = wav;
+                }
+                if (uiPlayer != null) { try { uiPlayer.Dispose(); } catch { } }
+                uiPlayer = new SoundPlayer(new MemoryStream(wav));
+                uiPlayer.Play();
+            }
+            catch { }
+        }
 
         public static void PlaySaved(Settings s) { Play(s.SaveSound, s.SaveSoundFile, s.SoundVolume, s); }
 
@@ -66,6 +97,7 @@ namespace ReplayClip
                         cache[key] = wav;
                     }
                 }
+                lastMain = DateTime.UtcNow;
                 if (player != null) { try { player.Stop(); player.Dispose(); } catch { } }
                 player = new SoundPlayer(new MemoryStream(wav));
                 player.Play();
@@ -166,6 +198,49 @@ namespace ReplayClip
             var rnd = new Random(7);
             switch (id)
             {
+                // ---- Oberflächen-Sounds: kurz, weich, leise ----
+                case "ui_click":
+                    b = Buf(0.05);
+                    Tone(b, 0, 2093, 0.04, 0.16, 110, new[] { 1, 0.15 }, 0.001);
+                    Noise(b, 0, 0.008, 0.05, 500, rnd);
+                    break;
+                case "ui_nav":
+                    b = Buf(0.08);
+                    Tone(b, 0, 1568, 0.07, 0.2, 60, new[] { 1, 0.25 }, 0.002);
+                    break;
+                case "ui_switch":
+                    b = Buf(0.17);
+                    Tone(b, 0, 880, 0.07, 0.2, 45, new[] { 1, 0.3 }, 0.002);
+                    Tone(b, 0.055, 1318.5, 0.1, 0.2, 38, new[] { 1, 0.3 }, 0.002);
+                    break;
+                case "ui_on":
+                    b = Buf(0.08);
+                    Sweep(b, 0, 900, 1500, 0.07, 0.2, 45);
+                    break;
+                case "ui_off":
+                    b = Buf(0.08);
+                    Sweep(b, 0, 1300, 780, 0.07, 0.18, 45);
+                    break;
+                case "ui_open":
+                    b = Buf(0.15);
+                    Sweep(b, 0, 520, 1150, 0.13, 0.17, 20);
+                    break;
+                case "ui_close":
+                    b = Buf(0.14);
+                    Sweep(b, 0, 1000, 480, 0.12, 0.15, 24);
+                    break;
+                case "ui_delete":
+                    b = Buf(0.22);
+                    Sweep(b, 0, 300, 110, 0.2, 0.34, 13);
+                    Noise(b, 0, 0.07, 0.1, 55, rnd);
+                    break;
+                case "ui_start":
+                    // Startanimation: weiches Aufsteigen + heller Akzent, wenn der Punkt aufspringt
+                    b = Buf(0.75);
+                    Sweep(b, 0, 330, 660, 0.35, 0.12, 6);
+                    Tone(b, 0.3, 1046.5, 0.4, 0.14, 9, new[] { 1, 0.35, 0.12 });
+                    Tone(b, 0.38, 1568, 0.35, 0.1, 10, new[] { 1, 0.2 });
+                    break;
                 case "press":
                     // kurzer, tiefer "Bestätigt"-Ton beim Drücken des Hotkeys
                     b = Buf(0.22);

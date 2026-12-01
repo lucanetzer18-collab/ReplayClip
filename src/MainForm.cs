@@ -26,7 +26,7 @@ namespace ReplayClip
         readonly Settings settings;
         readonly Recorder recorder;
         readonly bool startHidden;
-        bool allowVisible, exiting, balloonShown, starting;
+        bool allowVisible, exiting, balloonShown, starting, shownOnce;
         string lastClip;
         string statusMsg = "";
         string hotkeyWarning = "";
@@ -82,7 +82,8 @@ namespace ReplayClip
             recorder = new Recorder(() => settings);
             Thumbnailer.FfmpegPath = () => Ffmpeg.Find(settings);
             Library.RootsProvider = AllLibraryRoots;
-            Shown += (s, e) => { if (settings.StartAnimation) StartSplash.Play(this); };
+            SoundFx.UiSettings = () => settings;
+            Shown += (s, e) => { shownOnce = true; if (settings.StartAnimation) StartSplash.Play(this); };
             Microsoft.Win32.SystemEvents.SessionSwitch += OnSessionSwitch;
             Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerMode;
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
@@ -123,6 +124,7 @@ namespace ReplayClip
             uiTimer.Tick += (s, e) =>
             {
                 if (++autoTick % 6 == 0) CheckAutoApps();
+                UpdateStatusPill();
                 UpdateStatus();
                 if (recorder.IsRecordingFile && settings.RecordMinFreeGB > 0 && DateTime.Now.Second % 10 == 0)
                 {
@@ -889,6 +891,7 @@ namespace ReplayClip
             {
                 string g = tag.Substring(5);
                 m.Items.Add(new ToolStripMenuItem("Umbenennen …", null, (s, e) => RenameGame(g)));
+                m.Items.Add(new ToolStripMenuItem("Löschen …", null, (s, e) => DeleteGame(g)) { ForeColor = Theme.Danger });
                 m.Items.Add(new ToolStripMenuItem("Ordner öffnen", null, (s, e) => { string d = GameDir(g); if (Directory.Exists(d)) Shell.OpenFolder(d); }));
             }
             m.Items.Add(new ToolStripSeparator());
@@ -1100,7 +1103,8 @@ namespace ReplayClip
                     Library.SaveSoon();
                     Rescan();
                     if (failed.Count > 0) ShowBanner("Konnte nicht löschen (noch in Benutzung?): " + string.Join(", ", failed.ToArray()), null, null);
-                    else Toast.Show(this, "Gelöscht", paths.Count == 1 ? Path.GetFileName(paths[0]) + " liegt im Papierkorb." : paths.Count + " Dateien liegen im Papierkorb.", "delete", Theme.Danger);
+                    else { SoundFx.Ui("delete"); }
+                    if (failed.Count == 0) Toast.Show(this, "Gelöscht", paths.Count == 1 ? Path.GetFileName(paths[0]) + " liegt im Papierkorb." : paths.Count + " Dateien liegen im Papierkorb.", "delete", Theme.Danger);
                 });
             });
         }
@@ -1224,7 +1228,9 @@ namespace ReplayClip
             string ff = Ffmpeg.Find(settings);
             if (ff == null) { FxDialog.Info(this, "FFmpeg fehlt", "FFmpeg wird für den Editor benötigt (Einstellungen › Speicher & FFmpeg).", "warning"); return; }
             if (!File.Exists(path)) { Rescan(); return; }
+            SoundFx.Ui("open");
             var ed = new EditorForm(ff, path) { Icon = Icon };
+            ed.FormClosed += (s, e) => SoundFx.Ui("close");
             ed.Exported += (target, overwrite) => OnExported(ed, path, target, overwrite);
             ed.DeleteRequested += DeleteFromEditor;
             ed.ExportStarted += (src, target, overwrite) => OnExportStarted(src, target, overwrite);
@@ -1307,8 +1313,10 @@ namespace ReplayClip
 
         void OpenSettings(string page)
         {
+            SoundFx.Ui("open");
             using (var f = new SettingsForm(settings, this, page) { Icon = Icon })
                 f.ShowDialog(this);
+            SoundFx.Ui("close");
             BuildQuickButtons();
             EnsureModeState();
             Rescan();
@@ -1384,7 +1392,10 @@ namespace ReplayClip
             }
             if (m.Msg == WM_SHOWME && WM_SHOWME != 0)
             {
+                // ReplayClip wurde erneut gestartet (Windows-Suche, Startmenü, Verknüpfung) -> Fenster zeigen + Startanimation
+                bool again = shownOnce;
                 ShowFromTray();
+                if (again && settings.StartAnimation) StartSplash.Play(this);
                 return;
             }
             base.WndProc(ref m);
@@ -1443,6 +1454,7 @@ namespace ReplayClip
             settings.Save();
             Library.SaveNow();
             UnhookSystemEvents();
+            StatusPill.Set(null, Color.Empty, Rectangle.Empty, 0);
             Log.Info("ReplayClip beendet.");
             Log.Flush();
             Application.Exit();
@@ -1741,6 +1753,76 @@ namespace ReplayClip
             Rescan();
             if (failed.Count > 0) ShowBanner("Nicht alles umbenannt (in Benutzung?): " + string.Join(", ", failed.ToArray()), null, null);
             else Toast.Show(this, "Umbenannt", "„" + oldName + "“ heißt jetzt „" + name + "“.", "folder", Theme.Accent);
+        }
+
+        /// <summary>Mini-Anzeige im Spiel aktualisieren (alle 0,5 s).</summary>
+        void UpdateStatusPill()
+        {
+            if (!settings.StatusPill || exiting) { StatusPill.Set(null, Color.Empty, Rectangle.Empty, 0); return; }
+            string t = null; Color c = Theme.Accent;
+            if (recorder.IsRecordingFile)
+            {
+                var el = DateTime.Now - recorder.RecordStarted;
+                t = "REC " + (el.TotalHours >= 1 ? ((int)el.TotalHours) + ":" + el.Minutes.ToString("00") : el.Minutes.ToString()) + ":" + el.Seconds.ToString("00");
+                c = Theme.Rec;
+            }
+            else if (recorder.IsActive) { t = recorder.IsSaving ? "SPEICHERT …" : "REWIND"; c = recorder.IsSaving ? Theme.Secondary : Theme.Accent; }
+            else if (starting) { t = "STARTET …"; c = Theme.Warning; }
+            Rectangle scr;
+            try { scr = CaptureScreen(); } catch { scr = Screen.PrimaryScreen.Bounds; }
+            StatusPill.Set(t, c, scr, settings.StatusPillPos);
+        }
+
+        /// <summary>Spiel/App löschen: alle Ordner dieses Spiels (in allen Bibliotheks-Ordnern) samt Clips in den Papierkorb.</summary>
+        void DeleteGame(string game)
+        {
+            var dirs = new List<string>();
+            foreach (var root in AllLibraryRoots())
+            {
+                try
+                {
+                    if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) continue;
+                    var cands = new List<string> { Path.Combine(root, game) };
+                    foreach (var d in Directory.GetDirectories(root))
+                        if (System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(d), @"^\d{4}-\d{2}$")) cands.Add(Path.Combine(d, game));
+                    foreach (var c in cands)
+                        if (Directory.Exists(c) && !dirs.Exists(x => string.Equals(x, c, StringComparison.OrdinalIgnoreCase))) dirs.Add(c);
+                }
+                catch { }
+            }
+            int files = 0; long bytes = 0;
+            foreach (var d in dirs)
+                try { foreach (var f in Directory.GetFiles(d, "*", SearchOption.AllDirectories)) { files++; try { bytes += new FileInfo(f).Length; } catch { } } } catch { }
+            string rec = recorder.RecordFinalPath;
+            foreach (var d in dirs)
+                if (rec != null && rec.StartsWith(d + "\\", StringComparison.OrdinalIgnoreCase))
+                {
+                    FxDialog.Info(this, "Gerade nicht möglich", "In „" + game + "“ läuft gerade eine Aufnahme. Bitte erst stoppen.", "warning");
+                    return;
+                }
+            string what = files == 0 ? "Der Ordner ist leer." : files + " Datei(en), " + ClipBrowser.FmtSize(bytes) + " – alles kommt in den Papierkorb (wiederherstellbar).";
+            if (dirs.Count == 0) what = "Es gibt keinen Ordner dazu – nur die Zuordnung der Clips wird entfernt.";
+            if (!FxDialog.Ask(this, "„" + game + "“ löschen?", what, "Löschen", "Abbrechen", true)) return;
+
+            var failed = new List<string>();
+            foreach (var d in dirs)
+            {
+                try
+                {
+                    foreach (var f in Directory.GetFiles(d, "*", SearchOption.AllDirectories)) { browser.ReleaseFile(f); Ffmpeg.KillUsing(f); }
+                    Thread.Sleep(150);
+                    Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(d, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                }
+                catch (Exception ex) { failed.Add(Path.GetFileName(d) + " (" + ex.Message + ")"); }
+            }
+            Library.RenameApp(game, "");   // Clips ohne Ordner (Struktur „Ungeordnet“) verlieren nur die Spiel-Zuordnung
+            if (settings.TagColors.Remove("game:" + game)) settings.Save();
+            if (filterKind == 4 && string.Equals(filterValue, game, StringComparison.CurrentCultureIgnoreCase)) { filterKind = 1; filterValue = ""; }
+            Log.Info("Spiel gelöscht: „" + game + "“ (" + dirs.Count + " Ordner, " + files + " Dateien" + (failed.Count > 0 ? ", Fehler: " + string.Join(", ", failed.ToArray()) : "") + ")");
+            Library.SaveSoon();
+            Rescan();
+            if (failed.Count > 0) ShowBanner("Nicht alles gelöscht (in Benutzung?): " + string.Join(", ", failed.ToArray()), null, null);
+            else { SoundFx.Ui("delete"); Toast.Show(this, "Gelöscht", "„" + game + "“ liegt im Papierkorb.", "delete", Theme.Danger); }
         }
 
         /// <summary>Clips per Drag &amp; Drop in einen anderen Spiel-Ordner verschieben (Tags/Favoriten wandern mit).</summary>

@@ -320,6 +320,10 @@ namespace ReplayClip
             { "Primärfarbe", "Hauptfarbe der Oberfläche (Knöpfe, Markierungen)." },
             { "Sekundärfarbe", "Zweite Farbe für Verläufe und Akzente." },
             { "Schriftart", "Schrift der Oberfläche. Wird nach einem Neustart übernommen." },
+            { "Klick-Lautstärke", "Lautstärke der Klick-Sounds in der Oberfläche – unabhängig von den Clip-Sounds." },
+            { "Mini-Anzeige", "Ecke für die Mini-Anzeige. Am besten eine, in der dein Spiel nichts Wichtiges zeigt (Minimap, Munition …)." },
+            { "Klick-Sounds", "Kurze, leise Töne beim Navigieren und Klicken. Werden nie über einen Clip-Sound gelegt." },
+            { "Mini-Anzeige im Spiel", "Kleine Pille über dem Spiel, damit du siehst, dass Rewind läuft bzw. wie lange die Aufnahme schon geht. Klickt durch. Wie die Einblendungen nur im randlosen Fenstermodus sichtbar, nicht bei exklusivem Vollbild." },
             { "Fenster schließen", "Was beim Schließen des Fensters passiert: ReplayClip läuft im Infobereich (Tray) weiter. Hier wählst du, ob und wie das angezeigt wird." },
             { "ffmpeg.exe", "FFmpeg macht die eigentliche Aufnahme. „Herunterladen“ richtet es automatisch ein." },
             { "Gerät", "Mikrofon oder Ausgabegerät, das auf dieser Spur aufgenommen wird." },
@@ -948,6 +952,26 @@ namespace ReplayClip
             Ui.Row(ov, null, Dim("Funktioniert über Spielen im Vollbild-Fenstermodus (randlos). Bei exklusivem Vollbild zeichnet Windows keine anderen Fenster darüber – dann hörst du nur den Sound.", 600));
             chkBalloon = new FxToggle { Text = "Zusätzlich Windows-Benachrichtigung anzeigen" };
             Ui.Row(ov, null, chkBalloon);
+
+            var chkUiSnd = new FxToggle { Text = "Klick-Sounds in der Oberfläche (Navigation, Umschalter, Knöpfe, Öffnen/Schließen)", Checked = settings.UiSounds, MaximumSize = new Size(Px(560), 0) };
+            Ui.Row(snd, "", chkUiSnd);
+            var cmbUiVol = Ui.Combo(Px(200));
+            cmbUiVol.Items.AddRange(new object[] { "Sehr leise", "Leise", "Mittel", "Laut" });
+            int[] uiVols = { 20, 40, 65, 90 };
+            int uvi = 0; for (int i = 0; i < uiVols.Length; i++) if (Math.Abs(uiVols[i] - settings.UiSoundVolume) < Math.Abs(uiVols[uvi] - settings.UiSoundVolume)) uvi = i;
+            cmbUiVol.SelectedIndex = uvi;
+            Ui.Row(snd, "Klick-Lautstärke", cmbUiVol);
+            chkUiSnd.CheckedChanged += (s, e) => { settings.UiSounds = chkUiSnd.Checked; settings.Save(); };
+            cmbUiVol.SelectedIndexChanged += (s, e) => { settings.UiSoundVolume = uiVols[cmbUiVol.SelectedIndex]; settings.Save(); SoundFx.Ui("nav"); };
+
+            var chkPill = new FxToggle { Text = "Mini-Anzeige im Spiel: kleine Pille in der Ecke zeigt „REWIND“ bzw. „REC 12:34“", Checked = settings.StatusPill, MaximumSize = new Size(Px(560), 0) };
+            Ui.Row(ov, null, chkPill);
+            var cmbPill = Ui.Combo(Px(200));
+            cmbPill.Items.AddRange(new object[] { "Oben rechts", "Oben links", "Unten rechts", "Unten links" });
+            cmbPill.SelectedIndex = settings.StatusPillPos;
+            Ui.Row(ov, "Mini-Anzeige", cmbPill);
+            chkPill.CheckedChanged += (s, e) => { settings.StatusPill = chkPill.Checked; settings.Save(); };
+            cmbPill.SelectedIndexChanged += (s, e) => { settings.StatusPillPos = cmbPill.SelectedIndex; settings.Save(); };
 
             Stack(page, Ui.Group("Sound", snd), Ui.Group("Einblendungen", ov));
 

@@ -420,10 +420,14 @@ namespace ReplayClip
         protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
         protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
 
+        /// <summary>Kein Klick-Sound (z.B. Knöpfe, die selbst einen Ton abspielen).</summary>
+        public bool Silent;
+
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
             if (e.Button != MouseButtons.Left || !Enabled) return;
+            if (!Silent) SoundFx.Ui("click");
             press.To(1);
             if (Anim.Enabled)
             {
@@ -600,6 +604,12 @@ namespace ReplayClip
             AutoSize = true;
             Font = Theme.F(9f);
             Margin = new Padding(Theme.S(3), Theme.S(4), Theme.S(3), Theme.S(4));
+        }
+
+        protected override void OnClick(EventArgs e)
+        {
+            base.OnClick(e);
+            SoundFx.Ui(Checked ? "on" : "off");
         }
 
         protected override void OnCheckedChanged(EventArgs e)
@@ -1556,12 +1566,13 @@ namespace ReplayClip
                 var it = Items[i];
                 if (!it.Header || it.HeaderButton == null) continue;
                 float a = Y(i);
-                if (yy >= a && yy < a + H(it) && e.X > Width - Theme.S(44)) { var hb = HeaderButtonClicked; if (hb != null) hb(it, e.Location); return; }
+                if (yy >= a && yy < a + H(it) && e.X > Width - Theme.S(44)) { SoundFx.Ui("click"); var hb = HeaderButtonClicked; if (hb != null) hb(it, e.Location); return; }
             }
             int n = At(e.Location);
             if (n < 0) return;
             if (e.Button == MouseButtons.Left && Items[n].Dot.HasValue && e.X < Theme.S(46) && DotClicked != null) { DotClicked(n, e.Location); return; }
             if (e.Button == MouseButtons.Right) { var h = ItemRightClicked; if (h != null) h(n, e.Location); return; }
+            if (n != SelectedIndex) SoundFx.Ui("nav");
             SelectedIndex = n;
         }
 
@@ -1893,10 +1904,12 @@ namespace ReplayClip
         public static void Play(Form f)
         {
             if (!Anim.Enabled || f == null || f.IsDisposed) return;
+            foreach (Control c in f.Controls) if (c is StartSplash) return;   // läuft schon
             var s = new StartSplash { Bounds = new Rectangle(0, 0, f.ClientSize.Width, f.ClientSize.Height), Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top };
             f.Controls.Add(s);
             s.BringToFront();
             s.t0 = Anim.Now;
+            SoundFx.Ui("start");
             s.Click += (o, e) => { if (Anim.Now - s.t0 < Draw) s.t0 = Anim.Now - Draw; };
             Anim.Run(s.Step);
         }
@@ -1986,6 +1999,89 @@ namespace ReplayClip
             if (closing)
                 using (var gb = Gfx.Gradient(new RectangleF(0, H - Theme.S(3), W, Theme.S(3)), Theme.Accent, Theme.Secondary, 0))
                     g.FillRectangle(gb, 0, H - Theme.S(3), W, Theme.S(3));
+        }
+    }
+
+    /// <summary>
+    /// Mini-Anzeige im Spiel: kleine Pille in einer Bildschirmecke („● REWIND“ / „● REC 12:34“). Klickt durch,
+    /// stiehlt keinen Fokus, zeichnet nur bei Änderungen neu (kaum Last).
+    /// </summary>
+    public sealed class StatusPill : Form
+    {
+        static StatusPill instance;
+        string text = "";
+        Color color;
+        bool blink;
+
+        StatusPill()
+        {
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            TopMost = true;
+            StartPosition = FormStartPosition.Manual;
+            BackColor = Color.FromArgb(18, 20, 24);
+            AutoScaleMode = AutoScaleMode.None;
+            DoubleBuffered = true;
+            Opacity = 0.86;
+        }
+
+        protected override bool ShowWithoutActivation { get { return true; } }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var cp = base.CreateParams;
+                cp.ExStyle |= 0x00000080 | 0x08000000 | 0x00000008 | 0x00000020; // TOOLWINDOW | NOACTIVATE | TOPMOST | TRANSPARENT
+                return cp;
+            }
+        }
+
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+
+        static int topTick;
+
+        /// <summary>Anzeige setzen (text == null blendet aus). Wird ca. alle 0,5 s vom Hauptfenster aufgerufen.</summary>
+        public static void Set(string text, Color color, Rectangle screen, int corner)
+        {
+            try
+            {
+                if (text == null) { if (instance != null && !instance.IsDisposed && instance.Visible) instance.Hide(); return; }
+                if (instance == null || instance.IsDisposed) instance = new StatusPill();
+                var o = instance;
+                o.blink = !o.blink;
+                o.text = text; o.color = color;
+                var sz = TextRenderer.MeasureText(text, Theme.Semi(8f));
+                int w = sz.Width + Theme.S(30), h = Theme.S(22);
+                int m = Theme.S(10);
+                int x = (corner == 1 || corner == 3) ? screen.Left + m : screen.Right - w - m;
+                int y = corner >= 2 ? screen.Bottom - h - m - Theme.S(36) : screen.Top + m;
+                if (o.Width != w || o.Height != h)
+                {
+                    o.Size = new Size(w, h);
+                    using (var p = Gfx.Round(new RectangleF(0, 0, w, h), h / 2f)) o.Region = new Region(p);
+                }
+                if (!o.Visible) { o.Location = new Point(x, y); o.Show(); }
+                // regelmäßig wieder nach ganz oben (Spiele schieben sich gern davor)
+                if (++topTick % 6 == 0 || o.Left != x || o.Top != y)
+                    SetWindowPos(o.Handle, new IntPtr(-1), x, y, w, h, 0x0010 /*NOACTIVATE*/ | 0x0040 /*SHOWWINDOW*/);
+                o.Invalidate();
+            }
+            catch { }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(BackColor);
+            int h = Height;
+            using (var p = Gfx.Round(new RectangleF(0.5f, 0.5f, Width - 1, h - 1), h / 2f - 0.5f))
+            using (var pen = new Pen(Gfx.Alpha(color, 110))) g.DrawPath(pen, p);
+            float d = Theme.S(8), cx = Theme.S(13), cy = h / 2f;
+            using (var b = new SolidBrush(Gfx.Alpha(color, blink ? 70 : 30))) g.FillEllipse(b, cx - d, cy - d, d * 2, d * 2);
+            using (var b = new SolidBrush(color)) g.FillEllipse(b, cx - d / 2, cy - d / 2, d, d);
+            TextRenderer.DrawText(g, text, Theme.Semi(8f), new Rectangle(Theme.S(22), 0, Width - Theme.S(26), h), Color.FromArgb(235, 238, 242), Gfx.Left);
         }
     }
 
@@ -2230,6 +2326,7 @@ namespace ReplayClip
         {
             base.OnMouseDown(e);
             if (hot < 0 || hot == sel) return;
+            SoundFx.Ui("switch");
             var h = Changed;
             if (h != null) h(hot);
         }

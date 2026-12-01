@@ -111,6 +111,10 @@ namespace ReplayClip
         public bool ClipLimitProtect = true;   // Favoriten und Clips mit Tags nie automatisch löschen                // Bibliothek zeigt: 0 = Clips, 1 = Aufnahmen, 2 = Screenshots
         public bool OnboardingDone = false;    // Kurzanleitung beim ersten Start gezeigt
         public bool RewindPaused = false;      // Rewind-Puffer pausiert (Einstellungen)
+        public bool UiSounds = true;           // dezente Klick-/Navigations-Sounds in der Oberfläche
+        public int UiSoundVolume = 40;
+        public bool StatusPill = false;        // kleine Anzeige im Spiel: Rewind/Aufnahme läuft
+        public int StatusPillPos = 1;          // 0 oben rechts, 1 oben links, 2 unten rechts, 3 unten links
         public int CloseNotice = 0;            // Fenster schließen: 0 = Einblendung (Ecke wie Clip-Einblendung), 1 = Windows-Benachrichtigung, 2 = nichts
         public bool StartAnimation = true;     // Animation beim ersten Öffnen des Fensters
         public int BufferStore = 0;            // Puffer-Ort: 0 = automatisch (RAM wenn genug frei), 1 = Arbeitsspeicher, 2 = Platte/SSD
@@ -282,6 +286,10 @@ namespace ReplayClip
             w("RewindPaused", RewindPaused);
             w("BufferStore", BufferStore);
             w("CloseNotice", CloseNotice);
+            w("UiSounds", UiSounds);
+            w("UiSoundVolume", UiSoundVolume);
+            w("StatusPill", StatusPill);
+            w("StatusPillPos", StatusPillPos);
             w("StartAnimation", StartAnimation);
             w("AutoAppsOnly", AutoAppsOnly);
             w("AutoApps", AutoApps);
@@ -467,6 +475,10 @@ namespace ReplayClip
             s.RewindPaused = GetBool(d, "RewindPaused", false);
             s.BufferStore = Math.Max(0, Math.Min(2, GetInt(d, "BufferStore", 0)));
             s.CloseNotice = Math.Max(0, Math.Min(2, GetInt(d, "CloseNotice", 0)));
+            s.UiSounds = GetBool(d, "UiSounds", true);
+            s.UiSoundVolume = Math.Max(0, Math.Min(100, GetInt(d, "UiSoundVolume", 40)));
+            s.StatusPill = GetBool(d, "StatusPill", false);
+            s.StatusPillPos = Math.Max(0, Math.Min(3, GetInt(d, "StatusPillPos", 1)));
             s.StartAnimation = GetBool(d, "StartAnimation", true);
             s.AutoAppsOnly = GetBool(d, "AutoAppsOnly", false);
             s.AutoApps = GetStr(d, "AutoApps", "");
