@@ -81,6 +81,8 @@ namespace ReplayClip
         volatile bool stop;
         Stopwatch clock;
         public volatile string LastError;
+        /// <summary>Eine Leitung zu FFmpeg ist abgebrochen (FFmpeg liest nicht mehr) – Wächter startet dann neu.</summary>
+        public bool AnyBroken { get { if (stop) return false; foreach (var t in tracks) if (t.Broken) return true; return false; } }
         public volatile string SourceStatus = "";
         volatile bool micBlocked;
 

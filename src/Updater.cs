@@ -106,6 +106,7 @@ namespace ReplayClip
                         : "Keine Verbindung zu GitHub: " + ex.Message;
                 }
                 catch (Exception ex) { err = ex.Message; }
+                if (err != null) Log.Warn("Update-Prüfung: " + err); else if (info != null) Log.Info("Update-Prüfung: neueste Version " + info.Display);
                 try { if (!ui.IsDisposed) ui.BeginInvoke(new Action(() => done(info, err))); } catch { }
             });
         }
@@ -123,8 +124,9 @@ namespace ReplayClip
                 ThreadPool.QueueUserWorkItem(_ =>
                 {
                     string err = null;
-                    try { Apply(zip); }
-                    catch (Exception ex) { err = ex.Message; }
+                    Log.Info("Update: installiere " + u.Display + " …");
+                    try { Library.SaveNow(); Apply(zip); Log.Info("Update: Dateien ausgetauscht."); }
+                    catch (Exception ex) { err = ex.Message; Log.Error("Update fehlgeschlagen", ex); }
                     try { File.Delete(zip); } catch { }
                     try { ui.BeginInvoke(new Action(() => done(err))); } catch { }
                 });

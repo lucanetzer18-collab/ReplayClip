@@ -41,36 +41,190 @@ namespace ReplayClip
         public bool IsCut { get { return Meta.CutFrom.Length > 0; } }
     }
 
-    /// <summary>Speichert Metadaten aller Clips in %LOCALAPPDATA%\ReplayClip\bibliothek.txt.</summary>
+    /// <summary>
+    /// Speichert Metadaten aller Clips (Tags, Favoriten, Schnitt-Herkunft, Spiel) doppelt:
+    /// 1) %LOCALAPPDATA%\ReplayClip\bibliothek.txt (+ .bak + tägliche Sicherungen unter Sicherungen\)
+    /// 2) versteckt direkt im jeweiligen Bibliotheks-Ordner (.replayclip-bibliothek.txt, relative Pfade) –
+    ///    so bleiben die Infos bei den Videos, auch nach Neuinstallation, anderem PC oder geändertem Laufwerksbuchstaben.
+    /// Laden ist robust: mehrere Versuche, Rückfall auf Sicherung/Seitendatei. Solange nicht sicher geladen wurde,
+    /// wird NIE gespeichert – so kann eine leere Liste nichts mehr überschreiben.
+    /// </summary>
     public static class Library
     {
         static readonly Dictionary<string, ClipMeta> map = new Dictionary<string, ClipMeta>(StringComparer.OrdinalIgnoreCase);
         static readonly object l = new object();
         static bool loaded;
+        static DateTime nextLoadTry = DateTime.MinValue;
+        static int loadedCount;
+        static bool firstLoad = true;
         static Timer saveTimer;
+        static readonly Dictionary<string, string> lastWritten = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        static readonly Dictionary<string, DateTime> created = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        const string Header = "#ReplayClip-Bibliothek v2";
+        public const string SideName = ".replayclip-bibliothek.txt";
+
+        /// <summary>Liefert die Bibliotheks-Ordner (Clips, Aufnahmen, Screenshots, weitere Ordner).</summary>
+        public static Func<List<string>> RootsProvider;
 
         static string FilePath { get { return System.IO.Path.Combine(Settings.AppDataDir, "bibliothek.txt"); } }
+        static string BackupDir { get { return System.IO.Path.Combine(Settings.AppDataDir, "Sicherungen"); } }
+
+        static List<string> Roots()
+        {
+            var r = new List<string>();
+            try
+            {
+                var p = RootsProvider;
+                if (p != null)
+                    foreach (var x in p())
+                    {
+                        if (string.IsNullOrEmpty(x)) continue;
+                        string t = x.TrimEnd('\\', '/');
+                        if (t.Length > 0 && !r.Exists(y => string.Equals(y, t, StringComparison.OrdinalIgnoreCase))) r.Add(t);
+                    }
+            }
+            catch { }
+            return r;
+        }
+
+        static Mutex fileMutex;
+        static bool LockFiles()
+        {
+            try
+            {
+                if (fileMutex == null) fileMutex = new Mutex(false, "Local\\ReplayClip_Bibliothek");
+                return fileMutex.WaitOne(4000);
+            }
+            catch (AbandonedMutexException) { return true; }
+            catch { return false; }
+        }
+        static void UnlockFiles(bool had) { if (had) try { fileMutex.ReleaseMutex(); } catch { } }
+
+        static bool HasContent(ClipMeta m) { return m.Favorite || m.Tags.Count > 0 || m.Duration > 0 || m.CutFrom.Length > 0 || m.App.Length > 0; }
 
         static void EnsureLoaded()
         {
-            if (loaded) return;
-            loaded = true;
+            if (loaded || DateTime.UtcNow < nextLoadTry) return;
+            if (LoadAll()) loaded = true;
+            else nextLoadTry = DateTime.UtcNow.AddSeconds(3);
+            firstLoad = false;
+        }
+
+        /// <summary>Datei lesen. 1 = ok, 0 = fehlt, -1 = nicht lesbar (gesperrt), -2 = kaputt.</summary>
+        static int ReadFile(string file, string root, out List<ClipMeta> list, out DateTime stamp)
+        {
+            list = new List<ClipMeta>();
+            stamp = DateTime.MinValue;
+            if (!File.Exists(file)) return 0;
+            string text = null;
+            int tries = firstLoad ? 12 : 1;   // später nicht mehr lange warten (UI-Thread)
+            for (int i = 0; i < tries && text == null; i++)
+            {
+                try
+                {
+                    using (var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                    using (var sr = new StreamReader(fs, Encoding.UTF8))
+                        text = sr.ReadToEnd();
+                    stamp = File.GetLastWriteTimeUtc(file);
+                }
+                catch (FileNotFoundException) { return 0; }
+                catch (Exception) { Thread.Sleep(150); }
+            }
+            if (text == null) return -1;
+            int lines = 0;
+            foreach (var raw in text.Split('\n'))
+            {
+                string line = raw.TrimEnd('\r');
+                if (line.Length == 0 || line.StartsWith("#")) continue;
+                lines++;
+                var p = line.Split('\t');
+                if (p.Length < 6 || p[0].Length == 0) continue;
+                var m = new ClipMeta { Path = Abs(root, p[0]), Favorite = p[1] == "1" };
+                foreach (var t in p[2].Split('|')) if (t.Length > 0) m.Tags.Add(t);
+                double.TryParse(p[3], NumberStyles.Float, CultureInfo.InvariantCulture, out m.Duration);
+                m.CutFrom = p[4].Length > 0 ? Abs(root, p[4]) : "";
+                m.App = p[5];
+                list.Add(m);
+            }
+            return lines > 0 && list.Count == 0 ? -2 : 1;
+        }
+
+        static string Abs(string root, string p)
+        {
+            if (root == null || p.Length == 0) return p;
+            if (p.StartsWith("\\\\") || (p.Length > 1 && p[1] == ':') || p.StartsWith("/")) return p;
+            return System.IO.Path.Combine(root, p);
+        }
+
+        static string Rel(string root, string p)
+        {
+            if (p.Length > root.Length + 1 && p.StartsWith(root, StringComparison.OrdinalIgnoreCase) && (p[root.Length] == '\\' || p[root.Length] == '/'))
+                return p.Substring(root.Length + 1);
+            return p;
+        }
+
+        static bool LoadAll()
+        {
+            var sources = new List<KeyValuePair<DateTime, List<ClipMeta>>>();
+            bool had = LockFiles();
             try
             {
-                if (!File.Exists(FilePath)) return;
-                foreach (var line in File.ReadAllLines(FilePath, Encoding.UTF8))
+                List<ClipMeta> list; DateTime t;
+                int r = ReadFile(FilePath, null, out list, out t);
+                if (r == -1)
                 {
-                    var p = line.Split('\t');
-                    if (p.Length < 6 || p[0].Length == 0) continue;
-                    var m = new ClipMeta { Path = p[0], Favorite = p[1] == "1" };
-                    foreach (var t in p[2].Split('|')) if (t.Length > 0) m.Tags.Add(t);
-                    double.TryParse(p[3], NumberStyles.Float, CultureInfo.InvariantCulture, out m.Duration);
-                    m.CutFrom = p[4];
-                    m.App = p[5];
-                    map[m.Path] = m;
+                    Log.Warn("Bibliothek: bibliothek.txt ist gesperrt/nicht lesbar – neuer Versuch gleich, bis dahin wird nichts gespeichert.");
+                    return false;
+                }
+                if (r == 1 && list.Count > 0) sources.Add(new KeyValuePair<DateTime, List<ClipMeta>>(t, list));
+                else
+                {
+                    // Hauptdatei fehlt/leer/kaputt -> Sicherungen probieren
+                    foreach (var alt in new[] { FilePath + ".bak", FilePath + ".tmp" })
+                    {
+                        List<ClipMeta> l2; DateTime t2;
+                        if (ReadFile(alt, null, out l2, out t2) == 1 && l2.Count > 0)
+                        {
+                            sources.Add(new KeyValuePair<DateTime, List<ClipMeta>>(t2, l2));
+                            Log.Warn("Bibliothek: Hauptdatei " + (r == 0 ? "fehlt" : "leer/beschädigt") + " – " + l2.Count + " Einträge aus " + System.IO.Path.GetFileName(alt) + " wiederhergestellt.");
+                            break;
+                        }
+                    }
+                }
+                foreach (var root in Roots())
+                {
+                    List<ClipMeta> l3; DateTime t3;
+                    string side = System.IO.Path.Combine(root, SideName);
+                    int r3 = ReadFile(side, root, out l3, out t3);
+                    if (r3 != 1 || l3.Count == 0)
+                    {
+                        if (ReadFile(side + ".bak", root, out l3, out t3) != 1) continue;
+                    }
+                    sources.Add(new KeyValuePair<DateTime, List<ClipMeta>>(t3, l3));
                 }
             }
-            catch { }
+            finally { UnlockFiles(had); }
+
+            // Zusammenführen: je Clip gewinnt die neueste Quelle; Einträge, die nur in einer Quelle stehen, kommen dazu
+            sources.Sort((a, b) => a.Key.CompareTo(b.Key));
+            var merged = new Dictionary<string, ClipMeta>(StringComparer.OrdinalIgnoreCase);
+            foreach (var s in sources) foreach (var m in s.Value) merged[m.Path] = m;
+            int n = 0;
+            foreach (var m in merged.Values)
+            {
+                ClipMeta cur;
+                if (map.TryGetValue(m.Path, out cur))
+                {
+                    if (HasContent(cur)) continue;   // in dieser Sitzung schon geändert -> behalten
+                    cur.Favorite = m.Favorite; cur.Tags.Clear(); cur.Tags.AddRange(m.Tags);
+                    cur.Duration = m.Duration; cur.CutFrom = m.CutFrom; cur.App = m.App;
+                }
+                else map[m.Path] = m;
+                n++;
+            }
+            loadedCount = merged.Count;
+            Log.Info("Bibliothek geladen: " + n + " Einträge aus " + sources.Count + " Quelle(n).");
+            return true;
         }
 
         public static ClipMeta Get(string path)
@@ -83,6 +237,7 @@ namespace ReplayClip
                 {
                     m = new ClipMeta { Path = path };
                     map[path] = m;
+                    created[path] = DateTime.UtcNow;
                 }
                 return m;
             }
@@ -109,9 +264,51 @@ namespace ReplayClip
                     map.Remove(oldPath);
                     m.Path = newPath;
                     map[newPath] = m;
+                    created[newPath] = DateTime.UtcNow;
                 }
                 foreach (var x in map.Values)
                     if (string.Equals(x.CutFrom, oldPath, StringComparison.OrdinalIgnoreCase)) x.CutFrom = newPath;
+            }
+            SaveSoon();
+        }
+
+        /// <summary>Ganzen Ordner umbenannt/verschoben: alle Pfade darunter anpassen, Spielname (App) mitziehen.</summary>
+        public static void RenameDir(string oldDir, string newDir, string oldApp, string newApp)
+        {
+            oldDir = oldDir.TrimEnd('\\', '/');
+            newDir = newDir.TrimEnd('\\', '/');
+            lock (l)
+            {
+                EnsureLoaded();
+                var moved = new List<ClipMeta>();
+                foreach (var m in map.Values)
+                {
+                    string np = Rel(oldDir, m.Path);
+                    if (np != m.Path) moved.Add(m);
+                    string nc = m.CutFrom.Length > 0 ? Rel(oldDir, m.CutFrom) : m.CutFrom;
+                    if (nc != m.CutFrom) m.CutFrom = System.IO.Path.Combine(newDir, nc);
+                    if (oldApp != null && string.Equals(m.App, oldApp, StringComparison.CurrentCultureIgnoreCase)) m.App = newApp;
+                }
+                foreach (var m in moved)
+                {
+                    map.Remove(m.Path);
+                    m.Path = System.IO.Path.Combine(newDir, Rel(oldDir, m.Path));
+                    map[m.Path] = m;
+                    created[m.Path] = DateTime.UtcNow;
+                }
+                Log.Info("Bibliothek: Ordner umbenannt „" + oldDir + "“ → „" + newDir + "“ (" + moved.Count + " Einträge).");
+            }
+            SaveSoon();
+        }
+
+        /// <summary>Spielname aller Clips ändern (z.B. bei Ordnerstruktur „Ungeordnet“).</summary>
+        public static void RenameApp(string oldApp, string newApp)
+        {
+            lock (l)
+            {
+                EnsureLoaded();
+                foreach (var m in map.Values)
+                    if (string.Equals(m.App, oldApp, StringComparison.CurrentCultureIgnoreCase)) m.App = newApp;
             }
             SaveSoon();
         }
@@ -133,33 +330,152 @@ namespace ReplayClip
             }
         }
 
+        static void AppendLine(StringBuilder sb, ClipMeta m, string root)
+        {
+            var tags = new List<string>();
+            foreach (var t in m.Tags) tags.Add(Clean(t));
+            string p = root == null ? m.Path : Rel(root, m.Path);
+            string c = root == null || m.CutFrom.Length == 0 ? m.CutFrom : Rel(root, m.CutFrom);
+            sb.Append(Clean(p)).Append('\t').Append(m.Favorite ? "1" : "0").Append('\t')
+              .Append(string.Join("|", tags.ToArray())).Append('\t')
+              .Append(m.Duration.ToString("0.###", CultureInfo.InvariantCulture)).Append('\t')
+              .Append(Clean(c)).Append('\t').Append(Clean(m.App)).Append('\n');
+        }
+
+        static readonly object saveLock = new object();
+
         public static void SaveNow()
         {
-            var sb = new StringBuilder();
-            lock (l)
+            lock (saveLock)
             {
-                foreach (var m in map.Values)
+                var keep = new List<ClipMeta>();
+                lock (l)
                 {
-                    // Nur Einträge mit Inhalt speichern, Leiche (Datei weg) überspringen
-                    if (!m.Favorite && m.Tags.Count == 0 && m.Duration <= 0 && m.CutFrom.Length == 0 && m.App.Length == 0) continue;
-                    if (!File.Exists(m.Path)) continue;
-                    var tags = new List<string>();
-                    foreach (var t in m.Tags) tags.Add(Clean(t));
-                    sb.Append(Clean(m.Path)).Append('\t').Append(m.Favorite ? "1" : "0").Append('\t')
-                      .Append(string.Join("|", tags.ToArray())).Append('\t')
-                      .Append(m.Duration.ToString("0.###", CultureInfo.InvariantCulture)).Append('\t')
-                      .Append(Clean(m.CutFrom)).Append('\t').Append(Clean(m.App)).Append('\n');
+                    EnsureLoaded();
+                    if (!loaded)
+                    {
+                        Log.Warn("Bibliothek: Speichern übersprungen – Datei konnte noch nicht sicher geladen werden.");
+                        return;
+                    }
+                    foreach (var m in map.Values)
+                    {
+                        if (!HasContent(m)) continue;
+                        if (!Exists(m)) continue;
+                        var c = new ClipMeta { Path = m.Path, Favorite = m.Favorite, Duration = m.Duration, CutFrom = m.CutFrom, App = m.App };
+                        c.Tags.AddRange(m.Tags);
+                        keep.Add(c);
+                    }
                 }
+                keep.Sort((a, b) => string.Compare(a.Path, b.Path, StringComparison.OrdinalIgnoreCase));
+
+                var main = new StringBuilder(Header + "\n");
+                foreach (var m in keep) AppendLine(main, m, null);
+
+                // Seitendateien je Bibliotheks-Ordner
+                var roots = Roots();
+                roots.Sort((a, b) => b.Length.CompareTo(a.Length));   // tiefster Ordner zuerst
+                var side = new Dictionary<string, StringBuilder>(StringComparer.OrdinalIgnoreCase);
+                foreach (var r in roots) side[r] = new StringBuilder(Header + "\n");
+                foreach (var m in keep)
+                    foreach (var r in roots)
+                        if (m.Path.Length > r.Length + 1 && m.Path.StartsWith(r, StringComparison.OrdinalIgnoreCase) && (m.Path[r.Length] == '\\' || m.Path[r.Length] == '/'))
+                        { AppendLine(side[r], m, r); break; }
+
+                bool had = LockFiles();
+                try
+                {
+                    Directory.CreateDirectory(Settings.AppDataDir);
+                    DailyBackup(keep.Count);
+                    WriteIfChanged(FilePath, main.ToString(), false);
+                    foreach (var kv in side)
+                    {
+                        try
+                        {
+                            if (!Directory.Exists(kv.Key)) continue;
+                            string f = System.IO.Path.Combine(kv.Key, SideName);
+                            if (kv.Value.Length <= Header.Length + 1 && !File.Exists(f)) continue;
+                            WriteIfChanged(f, kv.Value.ToString(), true);
+                        }
+                        catch (Exception ex) { Log.Warn("Bibliothek: Seitendatei in „" + kv.Key + "“ nicht geschrieben: " + ex.Message); }
+                    }
+                }
+                catch (Exception ex) { Log.Error("Bibliothek speichern fehlgeschlagen", ex); }
+                finally { UnlockFiles(had); }
             }
+        }
+
+        /// <summary>Eintrag behalten? Fehlende Datei nur verwerfen, wenn ihr Ordner erreichbar ist (Laufwerk ab = behalten)
+        /// und der Eintrag nicht gerade erst angelegt wurde (Schnitt wird noch gerendert).</summary>
+        static bool Exists(ClipMeta m)
+        {
             try
             {
-                Directory.CreateDirectory(Settings.AppDataDir);
-                string tmp = FilePath + ".tmp";
-                File.WriteAllText(tmp, sb.ToString(), Encoding.UTF8);
-                if (File.Exists(FilePath)) File.Delete(FilePath);
-                File.Move(tmp, FilePath);
+                if (File.Exists(m.Path)) return true;
+                string dir = System.IO.Path.GetDirectoryName(m.Path);
+                if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return true;
+                DateTime c;
+                if (created.TryGetValue(m.Path, out c) && (DateTime.UtcNow - c).TotalMinutes < 30) return true;
+                return false;
             }
-            catch { }
+            catch { return true; }
+        }
+
+        static void WriteIfChanged(string path, string content, bool hidden)
+        {
+            string last;
+            if (lastWritten.TryGetValue(path, out last) && last == content && File.Exists(path)) return;
+            string tmp = path + ".tmp";
+            var bytes = new UTF8Encoding(false).GetBytes(content);
+            using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                fs.Write(bytes, 0, bytes.Length);
+                fs.Flush(true);
+            }
+            if (File.Exists(path))
+            {
+                if (hidden) TryAttr(path, FileAttributes.Normal);
+                if (hidden && File.Exists(path + ".bak")) TryAttr(path + ".bak", FileAttributes.Normal);
+                try { File.Replace(tmp, path, path + ".bak", true); }
+                catch
+                {
+                    File.Copy(path, path + ".bak", true);
+                    File.Copy(tmp, path, true);
+                    try { File.Delete(tmp); } catch { }
+                }
+            }
+            else File.Move(tmp, path);
+            if (hidden) { TryAttr(path, FileAttributes.Hidden); if (File.Exists(path + ".bak")) TryAttr(path + ".bak", FileAttributes.Hidden); }
+            lastWritten[path] = content;
+        }
+
+        static void TryAttr(string f, FileAttributes a) { try { File.SetAttributes(f, a); } catch { } }
+
+        static string lastBackupDay;
+
+        /// <summary>Einmal am Tag eine Kopie unter Sicherungen\ (14 Tage). Schrumpft die Liste stark, zusätzlich eine Sofort-Kopie.</summary>
+        static void DailyBackup(int newCount)
+        {
+            try
+            {
+                if (!File.Exists(FilePath)) return;
+                string day = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                bool shrink = loadedCount >= 10 && newCount < loadedCount / 2;
+                if (day == lastBackupDay && !shrink) return;
+                Directory.CreateDirectory(BackupDir);
+                string target = System.IO.Path.Combine(BackupDir, "bibliothek-" + day + ".txt");
+                if (shrink)
+                {
+                    target = System.IO.Path.Combine(BackupDir, "bibliothek-" + DateTime.Now.ToString("yyyy-MM-dd_HHmmss", CultureInfo.InvariantCulture) + "-vorher.txt");
+                    Log.Warn("Bibliothek: Liste schrumpft von " + loadedCount + " auf " + newCount + " Einträge – Sicherung angelegt.");
+                    loadedCount = newCount;
+                }
+                if (!File.Exists(target)) File.Copy(FilePath, target);
+                lastBackupDay = day;
+                var old = new List<string>(Directory.GetFiles(BackupDir, "bibliothek-*.txt"));
+                old.Sort(StringComparer.Ordinal);
+                for (int i = 0; i < old.Count - 20; i++) try { File.Delete(old[i]); } catch { }
+            }
+            catch (Exception ex) { Log.Warn("Bibliothek: Tages-Sicherung fehlgeschlagen: " + ex.Message); }
         }
 
         /// <summary>Alle Clips unter dem Speicherordner einlesen.</summary>

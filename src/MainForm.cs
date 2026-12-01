@@ -81,6 +81,11 @@ namespace ReplayClip
             startHidden = minimized || settings.StartMinimized;
             recorder = new Recorder(() => settings);
             Thumbnailer.FfmpegPath = () => Ffmpeg.Find(settings);
+            Library.RootsProvider = AllLibraryRoots;
+            Microsoft.Win32.SystemEvents.SessionSwitch += OnSessionSwitch;
+            Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerMode;
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
+            CheckAutoApps();
 
             SuspendLayout();
             AutoScaleMode = AutoScaleMode.None;
@@ -116,6 +121,7 @@ namespace ReplayClip
             uiTimer = new PostTimer(this) { Interval = 500 };
             uiTimer.Tick += (s, e) =>
             {
+                if (++autoTick % 6 == 0) CheckAutoApps();
                 UpdateStatus();
                 if (recorder.IsRecordingFile && settings.RecordMinFreeGB > 0 && DateTime.Now.Second % 10 == 0)
                 {
@@ -878,6 +884,12 @@ namespace ReplayClip
             var m = new ContextMenuStrip();
             var head = new ToolStripMenuItem("Farbe für „" + (tag.StartsWith("game:") ? tag.Substring(5) : tag) + "“") { Image = Swatch(Theme.TagColor(tag)), Font = Theme.Semi(9f) };
             m.Items.Add(head);
+            if (tag.StartsWith("game:"))
+            {
+                string g = tag.Substring(5);
+                m.Items.Add(new ToolStripMenuItem("Umbenennen …", null, (s, e) => RenameGame(g)));
+                m.Items.Add(new ToolStripMenuItem("Ordner öffnen", null, (s, e) => { string d = GameDir(g); if (Directory.Exists(d)) Shell.OpenFolder(d); }));
+            }
             m.Items.Add(new ToolStripSeparator());
             int cur = (tag.StartsWith("game:") ? Theme.GameColor(tag.Substring(5)) : Theme.TagColor(tag)).ToArgb();
             var palette = new List<KeyValuePair<string, Color>>(Theme.Presets);
@@ -1403,6 +1415,8 @@ namespace ReplayClip
                 try { tray.Visible = false; } catch { }
             }
             Library.SaveNow();
+            UnhookSystemEvents();
+            Log.Flush();
             base.OnFormClosed(e);
         }
 
@@ -1418,6 +1432,9 @@ namespace ReplayClip
             tray.Dispose();
             settings.Save();
             Library.SaveNow();
+            UnhookSystemEvents();
+            Log.Info("ReplayClip beendet.");
+            Log.Flush();
             Application.Exit();
         }
 
@@ -1510,6 +1527,100 @@ namespace ReplayClip
             return roots;
         }
 
+        /// <summary>Alle Bibliotheks-Ordner (Clips, Aufnahmen, Screenshots, weitere) – dort liegen auch die Seitendateien der Bibliothek.</summary>
+        List<string> AllLibraryRoots()
+        {
+            var r = new List<string> { settings.SaveDir, settings.RecordDir, settings.ShotDir };
+            r.AddRange(settings.ExtraDirs);
+            return r;
+        }
+
+        // ---------------- Windows-Ereignisse (Sperren, Standby, Anzeige) ----------------
+
+        void OnSessionSwitch(object sender, Microsoft.Win32.SessionSwitchEventArgs e)
+        {
+            if (e.Reason == Microsoft.Win32.SessionSwitchReason.SessionLock || e.Reason == Microsoft.Win32.SessionSwitchReason.ConsoleDisconnect)
+            {
+                recorder.ScreenLocked = true;
+                Log.Info("Windows: Bildschirm gesperrt (" + e.Reason + ")");
+            }
+            else if (e.Reason == Microsoft.Win32.SessionSwitchReason.SessionUnlock || e.Reason == Microsoft.Win32.SessionSwitchReason.ConsoleConnect)
+            {
+                recorder.ScreenLocked = false;
+                recorder.Kick("Entsperrt", true);
+                AfterWake();
+            }
+        }
+
+        void OnPowerMode(object sender, Microsoft.Win32.PowerModeChangedEventArgs e)
+        {
+            Log.Info("Windows: Energie " + e.Mode);
+            if (e.Mode == Microsoft.Win32.PowerModes.Resume) { recorder.Kick("Aus Standby aufgewacht", true); AfterWake(); }
+        }
+
+        void OnDisplayChanged(object sender, EventArgs e)
+        {
+            recorder.Kick("Anzeige geändert", false);
+        }
+
+        /// <summary>Kurz nach dem Aufwachen sicherstellen, dass Rewind wieder läuft (falls es ganz aufgegeben hatte).</summary>
+        void AfterWake()
+        {
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                Thread.Sleep(4000);
+                OnUi(() => { if (!exiting && !recorder.IsActive && !starting) EnsureModeState(); });
+            });
+        }
+
+        void UnhookSystemEvents()
+        {
+            try
+            {
+                Microsoft.Win32.SystemEvents.SessionSwitch -= OnSessionSwitch;
+                Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerMode;
+                Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
+            }
+            catch { }
+        }
+
+        // ---------------- Rewind nur bei bestimmten Programmen ----------------
+
+        int autoTick;
+        bool autoAppUp, lastGate = true;
+        DateTime autoAppSeen = DateTime.MinValue;
+
+        bool AutoAppGate() { return !settings.AutoAppsOnly || settings.AutoAppList().Count == 0 || autoAppUp; }
+
+        string AutoAppNames()
+        {
+            var l = settings.AutoAppList();
+            for (int i = 0; i < l.Count; i++) l[i] = l[i].Length > 0 ? char.ToUpper(l[i][0]) + l[i].Substring(1) : l[i];
+            return l.Count <= 2 ? string.Join(" oder ", l.ToArray()) : string.Join(", ", l.GetRange(0, 2).ToArray()) + " …";
+        }
+
+        /// <summary>Alle ~3 s: läuft eines der gewählten Programme? Start sofort, Stopp erst nach 30 s ohne Programm.</summary>
+        public void CheckAutoApps()
+        {
+            try
+            {
+                var keys = settings.AutoAppsOnly ? settings.AutoAppList() : new List<string>();
+                string found = null;
+                if (keys.Count > 0)
+                    foreach (var p in Native.SnapshotProcesses().Values)
+                        if (p.Name != null && keys.Contains(p.Name)) { found = p.Name; break; }
+                if (found != null) { autoAppSeen = DateTime.UtcNow; if (!autoAppUp) Log.Info("Auto-Rewind: „" + found + "“ läuft – Rewind an."); autoAppUp = true; }
+                else if (autoAppUp && (DateTime.UtcNow - autoAppSeen).TotalSeconds > 30) { autoAppUp = false; if (keys.Count > 0) Log.Info("Auto-Rewind: kein gewähltes Programm mehr offen – Rewind aus."); }
+                bool gate = AutoAppGate();
+                if (gate != lastGate)
+                {
+                    lastGate = gate;
+                    if (IsHandleCreated && settings.Mode != 1 && !recorder.IsSaving) EnsureModeState();
+                }
+            }
+            catch (Exception ex) { Log.Warn("Auto-Rewind: " + ex.Message); }
+        }
+
         string GameDir(string game)
         {
             string d;
@@ -1536,6 +1647,90 @@ namespace ReplayClip
             try { Directory.CreateDirectory(Path.Combine(root, name)); }
             catch (Exception ex) { ShowBanner("Ordner konnte nicht angelegt werden: " + ex.Message, null, null); return; }
             RebuildNav();
+        }
+
+        /// <summary>
+        /// Spiel/App umbenennen: alle passenden Ordner (in allen Bibliotheks-Ordnern, auch in Monatsordnern) werden
+        /// umbenannt bzw. zusammengeführt; Tags, Favoriten, Schnitt-Herkunft und Ordnerfarbe wandern mit.
+        /// </summary>
+        void RenameGame(string oldName)
+        {
+            string name = InputBox.Show(this, "Spiel / App umbenennen", "Neuer Name für „" + oldName + "“:", oldName);
+            if (string.IsNullOrEmpty(name) || name.Trim().Length == 0) return;
+            name = Native.SafeFileName(name.Trim());
+            if (name == oldName) return;
+
+            // Alle Ordner dieses Spiels finden (Speicherort, Aufnahmen, Screenshots, weitere Ordner; auch unter Monatsordnern)
+            var dirs = new List<string>();
+            foreach (var root in AllLibraryRoots())
+            {
+                try
+                {
+                    if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) continue;
+                    var cands = new List<string> { Path.Combine(root, oldName) };
+                    foreach (var d in Directory.GetDirectories(root))
+                        if (System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(d), @"^\d{4}-\d{2}$")) cands.Add(Path.Combine(d, oldName));
+                    foreach (var c in cands)
+                        if (Directory.Exists(c) && !dirs.Exists(x => string.Equals(x, c, StringComparison.OrdinalIgnoreCase))) dirs.Add(c);
+                }
+                catch { }
+            }
+            string rec = recorder.RecordFinalPath;
+            foreach (var d in dirs)
+                if (rec != null && rec.StartsWith(d + "\\", StringComparison.OrdinalIgnoreCase))
+                {
+                    FxDialog.Info(this, "Gerade nicht möglich", "In „" + oldName + "“ läuft gerade eine Aufnahme. Bitte erst stoppen.", "warning");
+                    return;
+                }
+            bool merge = false;
+            foreach (var d in dirs) if (Directory.Exists(Path.Combine(Path.GetDirectoryName(d), name))) merge = true;
+            if (merge && !FxDialog.Ask(this, "Ordner gibt es schon", "„" + name + "“ existiert bereits. Die Clips von „" + oldName + "“ werden dort hinein verschoben.", "Zusammenführen", "Abbrechen", false)) return;
+
+            var failed = new List<string>();
+            foreach (var d in dirs)
+            {
+                string target = Path.Combine(Path.GetDirectoryName(d), name);
+                try
+                {
+                    foreach (var f in Directory.GetFiles(d, "*", SearchOption.AllDirectories)) { browser.ReleaseFile(f); Ffmpeg.KillUsing(f); }
+                    if (!Directory.Exists(target))
+                    {
+                        // Nur Groß-/Kleinschreibung geändert? Dann über einen Zwischennamen
+                        if (string.Equals(d, target, StringComparison.OrdinalIgnoreCase))
+                        {
+                            string tmp = d + "~rc" + Environment.TickCount;
+                            Directory.Move(d, tmp);
+                            Directory.Move(tmp, target);
+                        }
+                        else Directory.Move(d, target);
+                        Library.RenameDir(d, target, oldName, name);
+                    }
+                    else
+                    {
+                        foreach (var f in Directory.GetFiles(d, "*", SearchOption.AllDirectories))
+                        {
+                            string rel = f.Substring(d.Length + 1);
+                            string to = Path.Combine(target, rel);
+                            Directory.CreateDirectory(Path.GetDirectoryName(to));
+                            for (int n = 2; File.Exists(to); n++) to = Path.Combine(Path.GetDirectoryName(to), Path.GetFileNameWithoutExtension(f) + " " + n + Path.GetExtension(f));
+                            try { File.Move(f, to); Library.Rename(f, to); thumbs.Invalidate(f); }
+                            catch { failed.Add(Path.GetFileName(f)); }
+                        }
+                        try { Directory.Delete(d, true); } catch { }
+                    }
+                }
+                catch (Exception ex) { failed.Add(d + " (" + ex.Message + ")"); }
+            }
+            Library.RenameApp(oldName, name);
+            // Ordnerfarbe mitnehmen
+            int col;
+            if (settings.TagColors.TryGetValue("game:" + oldName, out col)) { settings.TagColors.Remove("game:" + oldName); settings.TagColors["game:" + name] = col; settings.Save(); }
+            if (filterKind == 4 && string.Equals(filterValue, oldName, StringComparison.CurrentCultureIgnoreCase)) filterValue = name;
+            Log.Info("Spiel umbenannt: „" + oldName + "“ → „" + name + "“ (" + dirs.Count + " Ordner" + (failed.Count > 0 ? ", Fehler: " + string.Join(", ", failed.ToArray()) : "") + ")");
+            Library.SaveSoon();
+            Rescan();
+            if (failed.Count > 0) ShowBanner("Nicht alles umbenannt (in Benutzung?): " + string.Join(", ", failed.ToArray()), null, null);
+            else Toast.Show(this, "Umbenannt", "„" + oldName + "“ heißt jetzt „" + name + "“.", "folder", Theme.Accent);
         }
 
         /// <summary>Clips per Drag &amp; Drop in einen anderen Spiel-Ordner verschieben (Tags/Favoriten wandern mit).</summary>
@@ -1590,7 +1785,7 @@ namespace ReplayClip
         void EnsureModeState()
         {
             if (Ffmpeg.Find(settings) == null) return;
-            bool wantRewind = settings.Mode != 1 && !settings.RewindPaused;
+            bool wantRewind = settings.Mode != 1 && !settings.RewindPaused && AutoAppGate();
             if (recorder.IsRecordingFile) { if (settings.Mode != 1) StopBuffer(); return; }
             if (recorder.IsActive && !wantRewind) StopBuffer();
             else if (!recorder.IsActive && wantRewind && !starting) StartBuffer();
@@ -2065,8 +2260,10 @@ namespace ReplayClip
             else
             {
                 header.State = HeaderBar.RecState.Off;
-                header.StatusLine = settings.Mode == 1 ? "Bereit zur Aufnahme" : settings.RewindPaused ? "Rewind pausiert" : "Bereit";
-                header.SubLine = statusMsg.Length > 0 && statusMsg.Length < 90 && statusMsg != "Aufnahme gespeichert" ? statusMsg
+                bool waitApp = settings.Mode != 1 && !settings.RewindPaused && !AutoAppGate();
+                header.StatusLine = settings.Mode == 1 ? "Bereit zur Aufnahme" : settings.RewindPaused ? "Rewind pausiert" : waitApp ? "Wartet auf Programm" : "Bereit";
+                header.SubLine = waitApp ? "Rewind startet automatisch, sobald " + AutoAppNames() + " läuft"
+                    : statusMsg.Length > 0 && statusMsg.Length < 90 && statusMsg != "Aufnahme gespeichert" ? statusMsg
                     : settings.Mode == 1 ? "Start mit „Aufnahme starten“ oder " + HotkeyBox.Format(settings.ToggleHotkeyMods, settings.ToggleHotkeyKey)
                     : settings.RewindPaused ? "Fortsetzen: Einstellungen › Video & Rewind" : "Rewind ist aus";
                 header.BufferFill = 0;

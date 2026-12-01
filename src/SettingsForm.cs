@@ -27,6 +27,7 @@ namespace ReplayClip
         void OfferUpdate(UpdateInfo u, bool fromSettings);
         UpdateInfo PendingUpdate { get; }
         void ShowIntro();
+        void CheckAutoApps();
     }
 
     public static class Shell
@@ -105,7 +106,7 @@ namespace ReplayClip
         Panel current, pageAudio, hotkeyPage;
 
         // Aufnahme
-        FxCombo cmbMonitor, cmbFps, cmbCodec, cmbBitrate, cmbEncoder, cmbController;
+        FxCombo cmbMonitor, cmbFps, cmbCodec, cmbBitrate, cmbEncoder, cmbController, cmbStore;
         Label lblEncoder;
         FxNumber numMinutes;
         FxToggle chkMouse, chkReset;
@@ -376,8 +377,39 @@ namespace ReplayClip
             chkReset = new FxToggle { Text = "Puffer nach dem Speichern leeren", MaximumSize = new Size(Px(560), 0) };
             Ui.Row(buf, "", chkReset);
             Ui.Row(buf, "", Dim("An: Wenn du mehrere Clips hintereinander speicherst, enthält jeder nur die Zeit seit dem letzten Clip – keine doppelten Szenen. Aus: Jeder Clip enthält immer die vollen letzten Minuten.", 560));
+            cmbStore = Ui.Combo(Px(340));
+            cmbStore.Items.Add("Automatisch (RAM, wenn genug frei)");
+            cmbStore.Items.Add("Arbeitsspeicher – schont die SSD");
+            cmbStore.Items.Add("Platte / SSD (Puffer-Ordner)");
+            Ui.Row(buf, "Puffer-Ort", cmbStore);
             lblEstimate = Dim("", 560);
             Ui.Row(buf, null, lblEstimate);
+            cmbStore.SelectedIndexChanged += (s, e) => { if (!loading) { settings.BufferStore = cmbStore.SelectedIndex; settings.Save(); UpdateEstimate(); MarkRestartNeeded(); } };
+
+            var chkAutoApps = new FxToggle { Text = "Rewind nur, wenn eines dieser Programme läuft (sonst ruht der Puffer – kein FFmpeg, keine Platten-/RAM-Last)", Checked = settings.AutoAppsOnly, MaximumSize = new Size(Px(560), 0) };
+            Ui.Row(buf, "", chkAutoApps);
+            var txtApps = new TextBox { Text = settings.AutoApps.Replace(";", "; ") };
+            Ui.Row(buf, "Programme", Ui.Flow(Ui.Field(txtApps, Px(300), "z.B. discord; valorant", "play"), Ui.Button("add", "Programm wählen …", (s, e) =>
+            {
+                using (var dlg = new AppPickerForm())
+                    if (dlg.ShowDialog(this) == DialogResult.OK && !string.IsNullOrEmpty(dlg.Selected))
+                    {
+                        var l = settings.AutoAppList();
+                        string k = Native.ExeKey(dlg.Selected);
+                        if (!l.Contains(k)) l.Add(k);
+                        txtApps.Text = string.Join("; ", l.ToArray());
+                    }
+            })));
+            Ui.Row(buf, null, Dim("Startet automatisch, sobald eines läuft, und stoppt 30 s nachdem alle zu sind. Namen wie im Task-Manager (ohne .exe).", 560));
+            chkAutoApps.CheckedChanged += (s, e) => { settings.AutoAppsOnly = chkAutoApps.Checked; settings.Save(); host.CheckAutoApps(); };
+            txtApps.TextChanged += (s, e) =>
+            {
+                var l = new List<string>();
+                foreach (var x in txtApps.Text.Split(';', ',')) { string k = Native.ExeKey(x); if (k.Length > 0 && !l.Contains(k)) l.Add(k); }
+                settings.AutoApps = string.Join(";", l.ToArray());
+                settings.Save();
+                host.CheckAutoApps();
+            };
 
             Stack(page, Ui.Group("Video (gilt für Rewind und Aufnahme)", video), Ui.Group("Rewind (Replay-Puffer)", buf));
 
@@ -1057,6 +1089,9 @@ namespace ReplayClip
             Ui.Row(g, "Einstellungen", Ui.Flow(new Label { Text = Settings.AppDataDir, AutoSize = true, Margin = new Padding(0, Px(8), Px(8), 0) },
                 Ui.IconButton("open", "Ordner öffnen", (s, e) => Shell.OpenFolder(Settings.AppDataDir))));
             Ui.Row(g, "Diagnose", Ui.Button("copy", "Diagnose in Zwischenablage kopieren", (s, e) => CopyDiagnostics()));
+            Ui.Row(g, "Protokoll", Ui.Flow(Ui.Button("open", "Log öffnen", (s, e) => { Log.Flush(); if (File.Exists(Log.FilePath)) Shell.OpenFile(Log.FilePath); }),
+                Ui.Button("open", "Log-Ordner", (s, e) => { Directory.CreateDirectory(Log.Dir); Shell.OpenFolder(Log.Dir); })));
+            Ui.Row(g, null, Dim("Hier steht alles, was ReplayClip tut: Starts, Neustarts, Fehler von FFmpeg, gespeicherte Clips, Updates. Bei Problemen einfach das Log mitschicken.", 560));
             Ui.Row(g, "Einführung", Ui.Button("info", "Kurzanleitung nochmal zeigen", (s, e) => host.ShowIntro()));
             Ui.Row(g, "GitHub", Ui.Button("open", "Projektseite öffnen", (s, e) =>
             {
@@ -1080,6 +1115,7 @@ namespace ReplayClip
             int bi = Array.IndexOf(new[] { 10, 15, 20, 30, 40, 50, 80 }, settings.BitrateMbps);
             cmbBitrate.SelectedIndex = bi < 0 ? 3 : bi;
             numMinutes.Value = Math.Max(1, Math.Min(20, settings.BufferMinutes));
+            cmbStore.SelectedIndex = Math.Max(0, Math.Min(2, settings.BufferStore));
             chkMouse.Checked = settings.DrawMouse;
             chkReset.Checked = settings.ResetBufferAfterSave;
             hkSave.SetHotkey(settings.SaveHotkeyMods, settings.SaveHotkeyKey);
@@ -1184,9 +1220,12 @@ namespace ReplayClip
         {
             double mbPerMin = settings.BitrateMbps * 60.0 / 8.0;
             double clip = mbPerMin * settings.BufferMinutes;
+            double ram = settings.BufferBytesEstimate() / 1073741824.0, total = Settings.TotalRam() / 1073741824.0;
+            bool inRam = settings.UseRamBuffer();
             lblEstimate.Text = string.Format(CultureInfo.CurrentCulture,
-                "Ein Clip mit voller Länge ist ca. {0:0.0} GB groß. Der Puffer liegt als ~2-s-Stücke auf der Platte (Puffer-Ordner), nicht im RAM.",
-                clip / 1024.0);
+                "Ein Clip mit voller Länge ist ca. {0:0.0} GB groß. ", clip / 1024.0) +
+                (inRam ? string.Format(CultureInfo.CurrentCulture, "Der Puffer liegt im Arbeitsspeicher (ca. {0:0.0} GB von {1:0} GB) – die SSD wird dabei nicht beschrieben.", ram, total)
+                       : string.Format(CultureInfo.CurrentCulture, "Der Puffer liegt als ~2-s-Stücke auf der Platte (Puffer-Ordner)" + (settings.BufferStore == 0 ? " – für den RAM wären ca. {0:0.0} GB nötig, das ist mehr als ein Viertel deines Speichers." : "."), ram));
         }
 
         // ---------------- Audio ----------------
@@ -1593,6 +1632,7 @@ namespace ReplayClip
             sb.AppendLine("Buffer aktiv: " + (host.Recorder.IsActive ? "ja" : "nein") + ", Test aktiv: " + (testEngine != null ? "ja" : "nein"));
             sb.AppendLine("Encoder: Einstellung " + settings.Encoder + ", benutzt " + (host.Recorder.EncoderLabel.Length > 0 ? host.Recorder.EncoderLabel : (Encoders.Last.HasValue ? Encoders.Label(Encoders.Last.Value) : "?")));
             sb.AppendLine("Puffer nach Speichern leeren: " + (settings.ResetBufferAfterSave ? "ja" : "nein"));
+            sb.AppendLine("Puffer-Ort: " + (host.Recorder.InRam ? "RAM (" + (host.Recorder.RamBytes >> 20) + " MB belegt)" : "Platte"));
             var err = host.Recorder.AudioError;
             if (!string.IsNullOrEmpty(err)) sb.AppendLine("Letzter Audiofehler: " + err);
             var data = host.Recorder.IsActive ? host.Recorder.GetAudioStatus() : (testEngine != null ? testEngine.GetStatus() : null);
@@ -1613,6 +1653,19 @@ namespace ReplayClip
                         sb.AppendLine("   - " + so.Description + " | " + so.State + (string.IsNullOrEmpty(so.Format) ? "" : " | " + so.Format));
                 }
             }
+            try
+            {
+                Log.Flush();
+                if (File.Exists(Log.FilePath))
+                {
+                    string[] lines;
+                    using (var fs = new FileStream(Log.FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                    using (var sr = new StreamReader(fs)) lines = sr.ReadToEnd().Replace("\r", "").Split('\n');
+                    sb.AppendLine("--- Log (letzte Zeilen) ---");
+                    for (int i = Math.Max(0, lines.Length - 60); i < lines.Length; i++) sb.AppendLine(lines[i]);
+                }
+            }
+            catch { }
             try { Clipboard.SetText(sb.ToString()); lblStatus.Text = "Diagnose in die Zwischenablage kopiert."; lblStatus.ForeColor = Theme.Accent; }
             catch { }
         }

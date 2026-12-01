@@ -7,8 +7,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("ReplayClip")]
 [assembly: AssemblyDescription("Replay-Buffer mit NVENC und getrennten Tonspuren")]
 [assembly: AssemblyProduct("ReplayClip")]
-[assembly: AssemblyVersion("2.4.1.0")]
-[assembly: AssemblyFileVersion("2.4.1.0")]
+[assembly: AssemblyVersion("2.5.0.0")]
+[assembly: AssemblyFileVersion("2.5.0.0")]
 [assembly: ComVisible(false)]
 
 namespace ReplayClip
@@ -80,6 +80,7 @@ namespace ReplayClip
                 Theme.InitFonts(cfg.FontChoice);
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
+                Log.Info("===== ReplayClip " + Version + " gestartet (" + string.Join(" ", args) + ") – Windows " + Environment.OSVersion.Version + ", RAM " + (Settings.TotalRam() >> 30) + " GB =====");
                 Application.ThreadException += (s, e) => ShowError(e.Exception);
                 AppDomain.CurrentDomain.UnhandledException += (s, e) => ShowError(e.ExceptionObject as Exception);
 
@@ -93,6 +94,8 @@ namespace ReplayClip
 
         static void ShowError(Exception ex)
         {
+            Log.Error("Unerwarteter Fehler", ex);
+            Log.Flush();
             try
             {
                 MessageBox.Show("Unerwarteter Fehler:\n\n" + (ex == null ? "unbekannt" : ex.ToString()), "ReplayClip", MessageBoxButtons.OK, MessageBoxIcon.Error);

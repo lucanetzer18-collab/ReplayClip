@@ -111,6 +111,48 @@ namespace ReplayClip
         public bool ClipLimitProtect = true;   // Favoriten und Clips mit Tags nie automatisch löschen                // Bibliothek zeigt: 0 = Clips, 1 = Aufnahmen, 2 = Screenshots
         public bool OnboardingDone = false;    // Kurzanleitung beim ersten Start gezeigt
         public bool RewindPaused = false;      // Rewind-Puffer pausiert (Einstellungen)
+        public int BufferStore = 0;            // Puffer-Ort: 0 = automatisch (RAM wenn genug frei), 1 = Arbeitsspeicher, 2 = Platte/SSD
+        public bool AutoAppsOnly = false;      // Rewind nur, wenn eines der Programme läuft
+        public string AutoApps = "";           // z.B. "discord;valorant" (Prozessnamen, ';'-getrennt)
+
+        /// <summary>Geschätzter Speicherbedarf des Puffers in Bytes.</summary>
+        public long BufferBytesEstimate()
+        {
+            double perSec = BitrateMbps * 1e6 / 8 + Math.Max(1, Tracks.Count) * AudioBitrateK * 1000.0 / 8;
+            return (long)(perSec * (BufferMinutes * 60 + 6) * 1.08);
+        }
+
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        struct MEMSTATUS { public uint Length, Load; public ulong TotalPhys, AvailPhys, TotalPage, AvailPage, TotalVirtual, AvailVirtual, AvailExt; }
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx(ref MEMSTATUS m);
+        static long totalRam;
+
+        public static long TotalRam()
+        {
+            if (totalRam > 0) return totalRam;
+            try
+            {
+                var m = new MEMSTATUS { Length = (uint)System.Runtime.InteropServices.Marshal.SizeOf(typeof(MEMSTATUS)) };
+                if (GlobalMemoryStatusEx(ref m) && m.TotalPhys > 0) return totalRam = (long)m.TotalPhys;
+            }
+            catch { }
+            return totalRam = 8L << 30;
+        }
+
+        /// <summary>Puffer im Arbeitsspeicher halten? (Automatisch: wenn er höchstens ein Viertel des RAMs braucht.)</summary>
+        public bool UseRamBuffer()
+        {
+            if (BufferStore == 1) return true;
+            if (BufferStore == 2) return false;
+            return BufferBytesEstimate() <= TotalRam() / 4;
+        }
+
+        public List<string> AutoAppList()
+        {
+            var r = new List<string>();
+            foreach (var x in (AutoApps ?? "").Split(';')) { string k = x.Trim(); if (k.Length > 0 && !r.Contains(k)) r.Add(k); }
+            return r;
+        }
         public string RecordDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "ReplayClip Aufnahmen");
         public int RecordStructure = 1;        // siehe Library.StructureNames
         public int RecordMinFreeGB = 5;        // Aufnahme stoppt automatisch, wenn weniger frei ist
@@ -236,6 +278,9 @@ namespace ReplayClip
             w("ExtraDirs", string.Join("|", ExtraDirs.ToArray()));
             w("OnboardingDone", OnboardingDone);
             w("RewindPaused", RewindPaused);
+            w("BufferStore", BufferStore);
+            w("AutoAppsOnly", AutoAppsOnly);
+            w("AutoApps", AutoApps);
             w("RecordDir", RecordDir);
             w("RecordStructure", RecordStructure);
             w("RecordMinFreeGB", RecordMinFreeGB);
@@ -416,6 +461,9 @@ namespace ReplayClip
             if (s.Mode == 2) s.Mode = 0;           // 2.0-Screenshot-Modus gibt es nicht mehr (Screenshot ist ein eigener Knopf)
             s.OnboardingDone = GetBool(d, "OnboardingDone", false);
             s.RewindPaused = GetBool(d, "RewindPaused", false);
+            s.BufferStore = Math.Max(0, Math.Min(2, GetInt(d, "BufferStore", 0)));
+            s.AutoAppsOnly = GetBool(d, "AutoAppsOnly", false);
+            s.AutoApps = GetStr(d, "AutoApps", "");
             s.RecordDir = GetStr(d, "RecordDir", s.RecordDir);
             s.RecordStructure = Math.Max(0, Math.Min(4, GetInt(d, "RecordStructure", 1)));
             s.RecordMinFreeGB = Math.Max(0, Math.Min(500, GetInt(d, "RecordMinFreeGB", 5)));

@@ -3,6 +3,14 @@
 Neue Einträge immer oben einfügen. Der Abschnitt mit der passenden Versionsnummer wird beim Release
 automatisch als Beschreibung übernommen und in der App beim Update angezeigt.
 
+## 2.5.0
+- **Tags, Favoriten und Schnitte gehen nicht mehr verloren** (auch nicht beim Update): Die Infos werden jetzt doppelt gespeichert – in `%LOCALAPPDATA%\ReplayClip\bibliothek.txt` **und** versteckt direkt in jedem Bibliotheks-Ordner (`.replayclip-bibliothek.txt`, bleibt bei den Videos – auch nach Neuinstallation oder anderem Laufwerksbuchstaben). Laden mit mehreren Versuchen und Rückfall auf Sicherungen; solange nicht sicher geladen wurde, wird nie gespeichert. Dazu `.bak` und tägliche Sicherungen unter `Sicherungen\`. Einträge von gerade nicht erreichbaren Laufwerken bleiben erhalten.
+- **Rewind nach Sperren/Standby sofort wieder da**: ReplayClip merkt Entsperren und Aufwachen und startet die Erfassung direkt neu – kein Warten mehr bis zu 5 Minuten. Ein **Wächter** prüft jede Sekunde, ob wirklich Bilder ankommen; hängt FFmpeg (oder bricht eine Tonleitung ab – „Pipe geschlossen“), wird automatisch neu gestartet.
+- **Puffer im Arbeitsspeicher – schont die SSD**: Der Rewind-Puffer liegt jetzt (wenn genug RAM frei ist) im RAM statt als Dauer-Schreiblast auf der Platte. Einstellbar unter Video & Rewind › Puffer-Ort. Clips sind damit auch sofort gespeichert (kein Warten aufs letzte Stück).
+- **Rewind nur, wenn ein Programm läuft** (z.B. Discord oder ein Spiel): startet automatisch, stoppt 30 s nachdem alle zu sind. Video & Rewind › „Rewind nur, wenn eines dieser Programme läuft“.
+- **Spiele & Apps umbenennen**: Rechtsklick auf den Ordner › Umbenennen. Ordner auf der Platte (auch in Monatsordnern und allen Bibliotheks-Ordnern) werden umbenannt bzw. zusammengeführt, Tags/Favoriten/Farbe wandern mit. Dazu „Ordner öffnen“.
+- **Protokoll (Log)**: Alles, was ReplayClip tut, steht in `%LOCALAPPDATA%\ReplayClip\Logs\replayclip.log` (Starts, Neustarts mit Grund, FFmpeg-Meldungen, gespeicherte Clips, Updates, Fehler). Öffnen unter Einstellungen › Über › Protokoll; die Diagnose enthält die letzten Log-Zeilen.
+
 ## 2.4.1
 - Kein „FFmpeg-Fehler … Generic error in an external library“ mehr als Abbruch: Wenn Windows die Bildschirm-Erfassung kurz wegnimmt (Sperrbildschirm, UAC-Abfrage, exklusives Vollbild, Auflösungs-/HDR-Wechsel, Monitor aus), startet Rewind bzw. die Aufnahme jetzt still und dauerhaft neu – erst sofort, dann mit wachsender Pause (max. 30 s). Oben steht solange „Bildschirm-Erfassung unterbrochen – starte neu …“. Eine laufende Aufnahme wird gesichert und als neuer Teil fortgesetzt.
 
