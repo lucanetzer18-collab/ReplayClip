@@ -1387,6 +1387,13 @@ namespace ReplayClip
             listButtons.Controls.Add(Ui.IconButton("delete", "Spur entfernen", (s, e) => RemoveTrack()));
             listButtons.Controls.Add(Ui.IconButton("up", "Nach oben", (s, e) => MoveTrack(-1)));
             listButtons.Controls.Add(Ui.IconButton("down", "Nach unten", (s, e) => MoveTrack(1)));
+            listButtons.Controls.Add(Ui.IconButton("refresh", "Standard-Spuren: Gesamt, Discord, Mikrofon, Spotify, Rest-PC-Sound", (s, e) =>
+            {
+                if (!FxDialog.Ask(this, "Standard-Spuren?", "Die Spuren werden ersetzt durch:\n1 Gesamter PC-Sound · 2 Discord · 3 Mikrofon · 4 Spotify · 5 Restlicher PC-Sound", "Übernehmen", "Abbrechen", false)) return;
+                settings.Tracks = Settings.DefaultTracks();
+                RefreshTrackList(0);
+                MarkRestartNeeded();
+            }));
             left.Controls.Add(lstTracks);
             left.Controls.Add(listButtons);
 

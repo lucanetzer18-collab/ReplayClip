@@ -3,6 +3,11 @@
 Neue Einträge immer oben einfügen. Der Abschnitt mit der passenden Versionsnummer wird beim Release
 automatisch als Beschreibung übernommen und in der App beim Update angezeigt.
 
+## 26.12.2
+- **Neue Standard-Tonspuren**: 1 Gesamter PC-Sound · 2 Discord · 3 Mikrofon (mit Rauschunterdrückung) · 4 Spotify · 5 Restlicher PC-Sound (meist das Spiel). Spur 1 ist das, was jeder Player abspielt; im Schnittprogramm lassen sich Discord, Mikro, Musik und Spiel einzeln regeln.
+- Bestehende Einstellungen bleiben – unter Audiospuren gibt es neben den Pfeilen einen Knopf „Standard-Spuren“, der diese Aufteilung übernimmt.
+- Editor: Eine „Gesamt“-Spur ist (wie „Mix“) anfangs stumm, wenn es Einzelspuren gibt – sonst wäre alles doppelt laut.
+
 ## 26.12.1
 **Neues Versionsschema:** Jahr.Monat.Nummer – 26.12.1 ist das erste Release im Dezember 2026. Updates von 2.x kommen ganz normal an.
 

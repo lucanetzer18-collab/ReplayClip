@@ -226,12 +226,27 @@ namespace ReplayClip
         public static Settings CreateDefault()
         {
             var s = new Settings();
+            s.Tracks = DefaultTracks();
+            return s;
+        }
+
+        /// <summary>
+        /// Standard-Spuren: 1 Gesamter PC-Sound (spielt jeder Player ab), 2 Discord, 3 Mikrofon, 4 Spotify,
+        /// 5 Restlicher PC-Sound (alles außer Discord/Spotify – meist das Spiel).
+        /// </summary>
+        public static List<TrackConfig> DefaultTracks()
+        {
+            var l = new List<TrackConfig>();
+            l.Add(new TrackConfig { Name = "Gesamt", Type = TrackType.AllSystem });
             var discord = new TrackConfig { Name = "Discord", Type = TrackType.Apps };
             discord.Apps.Add("discord");
-            s.Tracks.Add(discord);
-            s.Tracks.Add(new TrackConfig { Name = "PC-Sound", Type = TrackType.Rest });
-            s.Tracks.Add(new TrackConfig { Name = "Mikrofon", Type = TrackType.Microphone });
-            return s;
+            l.Add(discord);
+            l.Add(new TrackConfig { Name = "Mikrofon", Type = TrackType.Microphone, Denoise = true });
+            var spotify = new TrackConfig { Name = "Spotify", Type = TrackType.Apps };
+            spotify.Apps.Add("spotify");
+            l.Add(spotify);
+            l.Add(new TrackConfig { Name = "PC-Sound", Type = TrackType.Rest });
+            return l;
         }
 
         public Settings Clone()

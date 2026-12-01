@@ -727,11 +727,11 @@ namespace ReplayClip
             st.Names.Clear(); st.Enabled.Clear(); st.Volume.Clear(); st.Segments.Clear();
             st.Waves = null;
             st.Film = null;
-            // Eine vorhandene "Mix"-Spur enthält schon alle anderen – zusammen abgespielt wäre alles doppelt laut (übersteuert).
+            // Eine vorhandene "Mix"-/"Gesamt"-Spur enthält schon alle anderen – zusammen abgespielt wäre alles doppelt laut (übersteuert).
             // Deshalb ist sie anfangs stumm, wenn es Einzelspuren gibt (mit M wieder einschaltbar).
             foreach (var n in info.AudioNames)
             {
-                bool isMix = (n ?? "").IndexOf("mix", StringComparison.OrdinalIgnoreCase) >= 0 && info.AudioNames.Count > 1;
+                bool isMix = ((n ?? "").IndexOf("mix", StringComparison.OrdinalIgnoreCase) >= 0 || (n ?? "").IndexOf("gesamt", StringComparison.OrdinalIgnoreCase) >= 0) && info.AudioNames.Count > 1;
                 st.Names.Add(n); st.Enabled.Add(!isMix); st.Volume.Add(100);
             }
             if (info.Width > 0 && info.Height > 0) video.Aspect = info.Width / (float)info.Height;

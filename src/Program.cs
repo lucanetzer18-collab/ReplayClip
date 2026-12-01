@@ -7,8 +7,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("ReplayClip")]
 [assembly: AssemblyDescription("Replay-Buffer mit NVENC und getrennten Tonspuren")]
 [assembly: AssemblyProduct("ReplayClip")]
-[assembly: AssemblyVersion("26.12.1.0")]
-[assembly: AssemblyFileVersion("26.12.1.0")]
+[assembly: AssemblyVersion("26.12.2.0")]
+[assembly: AssemblyFileVersion("26.12.2.0")]
 [assembly: ComVisible(false)]
 
 namespace ReplayClip
