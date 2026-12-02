@@ -7,8 +7,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("ReplayClip")]
 [assembly: AssemblyDescription("Replay-Buffer mit NVENC und getrennten Tonspuren")]
 [assembly: AssemblyProduct("ReplayClip")]
-[assembly: AssemblyVersion("26.12.3.0")]
-[assembly: AssemblyFileVersion("26.12.3.0")]
+[assembly: AssemblyVersion("26.12.4.0")]
+[assembly: AssemblyFileVersion("26.12.4.0")]
 [assembly: ComVisible(false)]
 
 namespace ReplayClip
@@ -63,12 +63,28 @@ namespace ReplayClip
                 }
                 if (!created && restart)
                 {
-                    // Neustart (z.B. nach Schriftwechsel): warten, bis die alte Instanz beendet ist
-                    try { created = mutex.WaitOne(10000); }
+                    // Neustart (Update, Schriftwechsel): warten, bis die alte Instanz beendet ist.
+                    // Braucht sie zu lange (z.B. hängender Grafik-/Audiotreiber beim Beenden), wird sie beendet –
+                    // vorher gab die neue Version nach 10 s einfach auf und es lief gar nichts mehr.
+                    try { created = mutex.WaitOne(12000); }
                     catch (AbandonedMutexException) { created = true; }
+                    if (!created)
+                    {
+                        try
+                        {
+                            var others = Instances.Others();
+                            Log.Warn("Neustart: alte Instanz beendet sich nicht (" + others.Count + " Prozess(e)) – wird beendet.");
+                            Instances.KillAll(others);
+                            try { created = mutex.WaitOne(8000); }
+                            catch (AbandonedMutexException) { created = true; }
+                        }
+                        catch (Exception ex) { Log.Error("Neustart: alte Instanz ließ sich nicht beenden", ex); }
+                    }
                 }
                 if (!created)
                 {
+                    Log.Info("Zweiter Start (" + string.Join(" ", args) + ") – vorhandenes Fenster wird geöffnet.");
+                    Log.Flush();
                     // Läuft schon -> vorhandenes Fenster nach vorne holen
                     Native.PostMessage(Native.HWND_BROADCAST, MainForm.WM_SHOWME, IntPtr.Zero, IntPtr.Zero);
                     return;

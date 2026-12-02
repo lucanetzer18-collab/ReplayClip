@@ -1458,7 +1458,11 @@ namespace ReplayClip
             uiTimer.Stop();
             meterTimer.Stop();
             Cursor = Cursors.WaitCursor;
-            try { recorder.Stop(); } catch { }
+            // Stoppen mit Zeitlimit: manche Grafik-/Audiotreiber brauchen beim Beenden ewig – FFmpeg wird über den
+            // Kill-on-Close-Job ohnehin mit beendet, und ein Update-Neustart soll nicht warten müssen.
+            var stopper = new Thread(() => { try { recorder.Stop(); } catch { } }) { IsBackground = true };
+            stopper.Start();
+            if (!stopper.Join(4000)) Log.Warn("Beenden: Rewind/Audio hat sich nach 4 s nicht beendet – wird übersprungen.");
             UnregisterHotkeys();
             tray.Visible = false;
             tray.Dispose();

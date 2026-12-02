@@ -3,6 +3,11 @@
 Neue Einträge immer oben einfügen. Der Abschnitt mit der passenden Versionsnummer wird beim Release
 automatisch als Beschreibung übernommen und in der App beim Update angezeigt.
 
+## 26.12.4
+- **Neustart nach Update klappt immer**: Brauchte die alte Version zum Beenden länger als 10 s (z.B. AMD-Grafik-/Audiotreiber, die beim Stoppen hängen), gab die neue Version auf und es lief gar nichts mehr. Jetzt wartet sie etwas länger und beendet die alte Instanz notfalls selbst.
+- Beenden geht schneller: Rewind/Audio bekommt höchstens 4 s, danach wird trotzdem beendet (FFmpeg wird ohnehin automatisch mit geschlossen).
+- Log: Neustart-Probleme und ein zweiter Start werden protokolliert.
+
 ## 26.12.3
 - **RAM-Verbrauch sichtbar**: Liegt der Puffer im Arbeitsspeicher, zeigt die Kopfzeile ihn direkt an („Puffer 1:23 / 2:00 · RAM 0,8 GB · …“).
 - **Cliplänge wird wieder sauber begrenzt**: Der Puffer zählt jetzt nach Uhrzeit statt nach Stücken. Liefert der Encoder weniger Bilder als eingestellt (z.B. unter Last), wurden die Stücke länger und Clips damit länger als die Pufferlänge – jetzt nicht mehr (RAM und Platte). Außerdem wurde der RAM-Puffer nach einem Speicherversuch auf leeren Puffer nicht mehr gekürzt – behoben.
