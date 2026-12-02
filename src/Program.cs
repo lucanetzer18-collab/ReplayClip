@@ -80,7 +80,7 @@ namespace ReplayClip
                 Theme.InitFonts(cfg.FontChoice);
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                Log.Info("===== ReplayClip " + Version + " gestartet (" + string.Join(" ", args) + ") – Windows " + Environment.OSVersion.Version + ", RAM " + (Settings.TotalRam() >> 30) + " GB =====");
+                Log.Info("===== ReplayClip " + Version + " gestartet (" + string.Join(" ", args) + ") – " + WindowsName() + ", RAM " + (Settings.TotalRam() >> 30) + " GB =====");
                 Application.ThreadException += (s, e) => ShowError(e.Exception);
                 AppDomain.CurrentDomain.UnhandledException += (s, e) => ShowError(e.ExceptionObject as Exception);
 
@@ -90,6 +90,22 @@ namespace ReplayClip
                 Application.Run(new MainForm(minimized));
                 GC.KeepAlive(mutex);
             }
+        }
+
+        /// <summary>Echte Windows-Version (Environment.OSVersion meldet ohne Manifest immer 6.2 = Windows 8).</summary>
+        static string WindowsName()
+        {
+            try
+            {
+                using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion"))
+                {
+                    string build = k.GetValue("CurrentBuildNumber") as string ?? "";
+                    string disp = k.GetValue("DisplayVersion") as string ?? "";
+                    int b; int.TryParse(build, out b);
+                    return (b >= 22000 ? "Windows 11" : "Windows 10") + (disp.Length > 0 ? " " + disp : "") + " (Build " + build + ")";
+                }
+            }
+            catch { return "Windows " + Environment.OSVersion.Version; }
         }
 
         static void ShowError(Exception ex)

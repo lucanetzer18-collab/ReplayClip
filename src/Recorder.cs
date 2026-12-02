@@ -121,7 +121,8 @@ namespace ReplayClip
 
         void Raise(bool on, string msg)
         {
-            if (on) Log.Info("Recorder: " + msg); else Log.Warn("Recorder: " + msg);
+            // gewolltes Stoppen ist kein Problem -> INFO; nur echte Unterbrechungen als WARN
+            if (on || msg == "Replay-Buffer gestoppt" || msg == "Aufnahme gespeichert") Log.Info("Recorder: " + msg); else Log.Warn("Recorder: " + msg);
             var h = StateChanged;
             if (h != null) h(on, msg);
         }
