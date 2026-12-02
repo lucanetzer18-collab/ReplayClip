@@ -182,7 +182,7 @@ namespace ReplayClip
             if (useRam)
             {
                 var r = ring; var src = ff.StandardOutput.BaseStream;
-                var rd = new Thread(() => r.ReadFrom(src, () => NeededSegments + 2)) { IsBackground = true, Name = "RAM-Puffer", Priority = ThreadPriority.AboveNormal };
+                var rd = new Thread(() => r.ReadFrom(src, () => liveSettings().BufferMinutes * 60.0)) { IsBackground = true, Name = "RAM-Puffer", Priority = ThreadPriority.AboveNormal };
                 rd.Start();
             }
             stopping = false;
@@ -656,10 +656,15 @@ namespace ReplayClip
             int need = (int)Math.Ceiling(s.BufferMinutes * 60.0 / SegmentSeconds);
             var files = new List<string>();
             int from = Math.Max(Math.Max(0, last - need + 1), minSegment);
+            // nach Uhrzeit begrenzen: Stücke, die vor der Puffergrenze schon fertig waren, fallen weg
+            // (liefert der Encoder weniger Bilder, sind die Stücke länger als 2 s – die Cliplänge stimmt trotzdem)
+            var earliest = DateTime.UtcNow.AddSeconds(-(s.BufferMinutes * 60.0 + 1));
             for (int i = from; i <= last; i++)
             {
                 string p = SegPath(dir, i);
-                if (File.Exists(p)) files.Add(p);
+                if (!File.Exists(p)) continue;
+                try { if (i < last && File.GetLastWriteTimeUtc(p) < earliest) continue; } catch { }
+                files.Add(p);
             }
             if (files.Count == 0)
                 throw new Exception(minSegment > 0 ? "Seit dem letzten Clip wurde noch nichts Neues aufgenommen." : "Noch keine fertigen Segmente im Puffer.");
@@ -688,12 +693,14 @@ namespace ReplayClip
 
         string DoSaveRam(RamRing rr, string app, DateTime when, Settings s, string codec, List<string> trackNames)
         {
-            int need = (int)Math.Ceiling(s.BufferMinutes * 60.0 / SegmentSeconds);
             int lastIdx;
             double secs;
-            var parts = rr.Snapshot(need, out lastIdx, out secs);
+            var parts = rr.Snapshot(s.BufferMinutes * 60.0, out lastIdx, out secs);
             if (parts.Count == 0)
+            {
+                rr.Release();
                 throw new Exception(rr.MinChunk > 0 ? "Seit dem letzten Clip wurde noch nichts Neues aufgenommen." : "Noch keine Aufnahme im Puffer.");
+            }
             string file;
             try
             {

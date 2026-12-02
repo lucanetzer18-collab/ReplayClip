@@ -1766,6 +1766,11 @@ namespace ReplayClip
             else Toast.Show(this, "Umbenannt", "„" + oldName + "“ heißt jetzt „" + name + "“.", "folder", Theme.Accent);
         }
 
+        static string FmtRam(long b)
+        {
+            return b >= 1L << 30 ? (b / 1073741824.0).ToString("0.0", CultureInfo.CurrentCulture) + " GB" : (b >> 20) + " MB";
+        }
+
         /// <summary>Mini-Anzeige im Spiel aktualisieren (alle 0,5 s).</summary>
         void UpdateStatusPill()
         {
@@ -2350,7 +2355,8 @@ namespace ReplayClip
                 double max = settings.BufferMinutes * 60.0;
                 double filled = Math.Max(0, Math.Min(span.TotalSeconds, max));
                 header.StatusLine = "Rewind läuft";
-                header.SubLine = string.Format("Puffer {0}:{1:00} / {2}:00  ·  {3} speichert", (int)filled / 60, (int)filled % 60, settings.BufferMinutes, hk);
+                header.SubLine = string.Format("Puffer {0}:{1:00} / {2}:00  ·  {3}{4} speichert", (int)filled / 60, (int)filled % 60, settings.BufferMinutes,
+                    recorder.InRam ? "RAM " + FmtRam(recorder.RamBytes) + "  ·  " : "", hk);
                 header.BufferFill = (float)(filled / max);
             }
             else if (starting)

@@ -3,6 +3,11 @@
 Neue Einträge immer oben einfügen. Der Abschnitt mit der passenden Versionsnummer wird beim Release
 automatisch als Beschreibung übernommen und in der App beim Update angezeigt.
 
+## 26.12.3
+- **RAM-Verbrauch sichtbar**: Liegt der Puffer im Arbeitsspeicher, zeigt die Kopfzeile ihn direkt an („Puffer 1:23 / 2:00 · RAM 0,8 GB · …“).
+- **Cliplänge wird wieder sauber begrenzt**: Der Puffer zählt jetzt nach Uhrzeit statt nach Stücken. Liefert der Encoder weniger Bilder als eingestellt (z.B. unter Last), wurden die Stücke länger und Clips damit länger als die Pufferlänge – jetzt nicht mehr (RAM und Platte). Außerdem wurde der RAM-Puffer nach einem Speicherversuch auf leeren Puffer nicht mehr gekürzt – behoben.
+- Log: echte Windows-Version, normales Stoppen nicht mehr als Warnung.
+
 ## 26.12.2
 - **Neue Standard-Tonspuren**: 1 Gesamter PC-Sound · 2 Discord · 3 Mikrofon (mit Rauschunterdrückung) · 4 Spotify · 5 Restlicher PC-Sound (meist das Spiel). Spur 1 ist das, was jeder Player abspielt; im Schnittprogramm lassen sich Discord, Mikro, Musik und Spiel einzeln regeln.
 - Bestehende Einstellungen bleiben – unter Audiospuren gibt es neben den Pfeilen einen Knopf „Standard-Spuren“, der diese Aufteilung übernimmt.

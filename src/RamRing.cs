@@ -38,8 +38,9 @@ namespace ReplayClip
         /// <summary>Belegter Speicher.</summary>
         public long Bytes { get { lock (sync) { long b = 0; foreach (var c in chunks) b += c.Blocks.Count; return b * Block; } } }
 
-        /// <summary>Strom lesen, bis FFmpeg endet. keep() = wie viele fertige Stücke behalten werden.</summary>
-        public void ReadFrom(Stream src, Func<int> keep)
+        /// <summary>Strom lesen, bis FFmpeg endet. keepSeconds() = wie viele Sekunden behalten werden (nach Uhrzeit,
+        /// nicht nach Stückzahl – liefert der Encoder weniger Bilder, werden die Stücke länger, die Zeit stimmt trotzdem).</summary>
+        public void ReadFrom(Stream src, Func<double> keepSeconds)
         {
             var buf = new byte[Ts * 512];
             int have = 0;
@@ -70,7 +71,7 @@ namespace ReplayClip
                         }
                         else
                         {
-                            if (pid == VideoPid && start && rai) NewChunk(keep());
+                            if (pid == VideoPid && start && rai) NewChunk(keepSeconds());
                             FlushPending(pending);
                             Append(buf, pos, Ts);
                         }
@@ -89,13 +90,16 @@ namespace ReplayClip
             pending.Clear();
         }
 
-        void NewChunk(int keepCount)
+        void NewChunk(double keepSeconds)
         {
             lock (sync)
             {
-                chunks.Add(new Chunk { Index = nextIndex++, Start = DateTime.UtcNow });
+                var now = DateTime.UtcNow;
+                chunks.Add(new Chunk { Index = nextIndex++, Start = now });
                 if (holds > 0) return;   // Clip wird gerade gespeichert – nichts wegwerfen
-                while (chunks.Count > 1 && (chunks.Count - 1 > keepCount || chunks[0].Index < MinChunk))
+                // ältestes Stück weg, sobald das nächste schon vor der Puffergrenze beginnt (dann reicht der Rest)
+                var limit = now.AddSeconds(-(keepSeconds + 3));
+                while (chunks.Count > 1 && (chunks[1].Start <= limit || chunks[0].Index < MinChunk))
                 {
                     foreach (var b in chunks[0].Blocks) if (pool.Count < 16) pool.Push(b);
                     chunks.RemoveAt(0);
@@ -125,16 +129,20 @@ namespace ReplayClip
         }
 
         /// <summary>
-        /// Die letzten 'need' Stücke (inkl. des laufenden) als (Block, Länge)-Liste. Hält den Puffer fest, bis Release().
+        /// Die letzten 'maxSeconds' (inkl. des laufenden Stücks) als (Block, Länge)-Liste. Ein Clip wird nie länger als
+        /// die eingestellte Pufferlänge (+ höchstens ~1 s, weil Stücke an Keyframes beginnen müssen).
+        /// Hält den Puffer fest, bis Release() – auch wenn nichts zurückkommt.
         /// </summary>
-        public List<KeyValuePair<byte[], int>> Snapshot(int need, out int lastIndex, out double seconds)
+        public List<KeyValuePair<byte[], int>> Snapshot(double maxSeconds, out int lastIndex, out double seconds)
         {
             var list = new List<KeyValuePair<byte[], int>>();
             lastIndex = -1; seconds = 0;
             lock (sync)
             {
                 holds++;
-                int from = Math.Max(0, chunks.Count - need - 1);
+                var earliest = DateTime.UtcNow.AddSeconds(-(maxSeconds + 1));
+                int from = chunks.Count - 1;
+                while (from > 0 && chunks[from - 1].Start >= earliest) from--;
                 DateTime first = DateTime.MinValue;
                 for (int i = from; i < chunks.Count; i++)
                 {
