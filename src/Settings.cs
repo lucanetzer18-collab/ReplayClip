@@ -111,6 +111,10 @@ namespace ReplayClip
         public bool ClipLimitProtect = true;   // Favoriten und Clips mit Tags nie automatisch löschen                // Bibliothek zeigt: 0 = Clips, 1 = Aufnahmen, 2 = Screenshots
         public bool OnboardingDone = false;    // Kurzanleitung beim ersten Start gezeigt
         public bool RewindPaused = false;      // Rewind-Puffer pausiert (Einstellungen)
+        public bool DiscordPresence = true;      // Discord-Status „Clipt Minecraft · mit ReplayClip“
+        public string DiscordAppId = "";         // Discord-Application-ID (leer = eingebaute)
+        public const string DefaultDiscordAppId = "";
+        public string DiscordId { get { return string.IsNullOrEmpty(DiscordAppId) ? DefaultDiscordAppId : DiscordAppId.Trim(); } }
         public uint QuickHotkeyMods = Native.MOD_ALT;   // Seitenleiste
         public int QuickHotkeyKey = 0x5A;                // Z (wie früher das NVIDIA-Overlay)
         public int TrayClickOpens = 0;         // Klick aufs Tray-Symbol: 0 = Seitenleiste, 1 = Hauptfenster
@@ -307,6 +311,8 @@ namespace ReplayClip
             w("CloseNotice", CloseNotice);
             w("UiSounds", UiSounds);
             w("QuickHotkeyMods", QuickHotkeyMods);
+            w("DiscordPresence", DiscordPresence);
+            w("DiscordAppId", DiscordAppId);
             w("QuickHotkeyKey", QuickHotkeyKey);
             w("TrayClickOpens", TrayClickOpens);
             w("RelaunchOpens", RelaunchOpens);
@@ -500,6 +506,8 @@ namespace ReplayClip
             s.CloseNotice = Math.Max(0, Math.Min(2, GetInt(d, "CloseNotice", 0)));
             s.UiSounds = GetBool(d, "UiSounds", true);
             s.QuickHotkeyMods = (uint)GetInt(d, "QuickHotkeyMods", (int)s.QuickHotkeyMods);
+            s.DiscordPresence = GetBool(d, "DiscordPresence", true);
+            s.DiscordAppId = GetStr(d, "DiscordAppId", "");
             s.QuickHotkeyKey = GetInt(d, "QuickHotkeyKey", s.QuickHotkeyKey);
             s.TrayClickOpens = Math.Max(0, Math.Min(1, GetInt(d, "TrayClickOpens", 0)));
             s.RelaunchOpens = Math.Max(0, Math.Min(1, GetInt(d, "RelaunchOpens", 0)));

@@ -124,6 +124,8 @@ namespace ReplayClip
             uiTimer.Tick += (s, e) =>
             {
                 if (++autoTick % 6 == 0) CheckAutoApps();
+                if (autoTick % 10 == 0) UpdatePresence();
+                if (autoTick % 120 == 60 && !Visible) LightCleanup();   // im Hintergrund: alle ~60 s aufräumen
                 UpdateStatusPill();
                 UpdateStatus();
                 if (recorder.IsRecordingFile && settings.RecordMinFreeGB > 0 && DateTime.Now.Second % 10 == 0)
@@ -1365,7 +1367,14 @@ namespace ReplayClip
             });
             Gamepad.SetCombo(settings.ControllerCombo);
             // Im Hintergrund gestartet: Bibliothek erst laden, wenn das Fenster wirklich aufgeht (spart RAM und Startzeit)
-            if (startHidden && !allowVisible) { libraryPending = true; Log.Info("Start im Hintergrund – Bibliothek wird erst beim Öffnen geladen."); }
+            if (startHidden && !allowVisible)
+            {
+                libraryPending = true;
+                Log.Info("Start im Hintergrund – Bibliothek wird erst beim Öffnen geladen.");
+                var t0 = new System.Windows.Forms.Timer { Interval = 15000 };
+                t0.Tick += (s, e) => { t0.Dispose(); if (!Visible) LightCleanup(); };
+                t0.Start();
+            }
             else Rescan();
             Updater.CleanupOld();
             EnforceClipLimit();
@@ -1478,6 +1487,8 @@ namespace ReplayClip
             Library.SaveNow();
             UnhookSystemEvents();
             StatusPill.Set(null, Color.Empty, Rectangle.Empty, 0);
+            DiscordPresence.Set(false, settings.DiscordId, null, null, DateTime.MinValue);
+            Thread.Sleep(150);
             Log.Info("ReplayClip beendet.");
             Log.Flush();
             Application.Exit();
@@ -1787,6 +1798,62 @@ namespace ReplayClip
         static string FmtRam(long b)
         {
             return b >= 1L << 30 ? (b / 1073741824.0).ToString("0.0", CultureInfo.CurrentCulture) + " GB" : (b >> 20) + " MB";
+        }
+
+        // ---------------- Speicher im Hintergrund ----------------
+
+        long lastHeap;
+
+        /// <summary>
+        /// Aufräumen, solange nur der Tray läuft: Garbage Collection (inkl. großer Objekte) und – nur wenn der Puffer
+        /// NICHT im RAM liegt – Arbeitsspeicher an Windows zurückgeben. Liegt der Puffer im RAM, würde das Zurückgeben
+        /// den Puffer in die Auslagerungsdatei schieben (= genau die SSD-Last, die der RAM-Puffer vermeiden soll);
+        /// dann bleibt der Puffer sichtbar im RAM, alles andere wird trotzdem freigegeben.
+        /// </summary>
+        void LightCleanup()
+        {
+            try
+            {
+                long heap = GC.GetTotalMemory(false);
+                if (heap > lastHeap + (24L << 20) || lastHeap == 0 || !recorder.InRam)
+                {
+                    System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    GC.Collect();
+                }
+                lastHeap = GC.GetTotalMemory(false);
+                if (!recorder.InRam)
+                    Native.SetProcessWorkingSetSize(Process.GetCurrentProcess().Handle, (IntPtr)(-1), (IntPtr)(-1));
+            }
+            catch { }
+        }
+
+        // ---------------- Discord-Status ----------------
+
+        string presGame; DateTime presSeen, presStart;
+
+        void UpdatePresence()
+        {
+            try
+            {
+                string id = settings.DiscordId;
+                if (!settings.DiscordPresence || id.Length == 0 || exiting) { DiscordPresence.Set(false, id, null, null, DateTime.MinValue); return; }
+                string g = Native.ForegroundGame(settings.AutoAppList());
+                if (g != null)
+                {
+                    if (g != presGame) presStart = DateTime.UtcNow;
+                    presGame = g; presSeen = DateTime.UtcNow;
+                }
+                else if (presGame != null && (DateTime.UtcNow - presSeen).TotalSeconds > 90) presGame = null;   // z.B. kurz in Discord gewechselt
+                if (recorder.IsRecordingFile)
+                    DiscordPresence.Set(true, id, presGame != null ? "Nimmt " + presGame + " auf" : "Nimmt gerade auf", "mit ReplayClip", recorder.RecordStarted.ToUniversalTime());
+                else if (recorder.IsActive && presGame != null)
+                    DiscordPresence.Set(true, id, "Clipt " + presGame, "mit ReplayClip", presStart);
+                else
+                    DiscordPresence.Set(false, id, null, null, DateTime.MinValue);
+            }
+            catch { }
         }
 
         // ---------------- Seitenleiste (Schnellzugriff) ----------------
@@ -2311,10 +2378,7 @@ namespace ReplayClip
                 t.Dispose();
                 if (Visible && WindowState != FormWindowState.Minimized) return;
                 try { browser.TrimMemory(); thumbs.Clear(); } catch { }
-                GC.Collect();
-                GC.WaitForPendingFinalizers();
-                GC.Collect();
-                try { Native.SetProcessWorkingSetSize(Process.GetCurrentProcess().Handle, (IntPtr)(-1), (IntPtr)(-1)); } catch { }
+                LightCleanup();
             };
             t.Start();
         }

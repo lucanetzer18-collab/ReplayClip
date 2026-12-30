@@ -327,6 +327,8 @@ namespace ReplayClip
             { "Seitenleiste", "Öffnet die Schnell-Leiste am rechten Bildschirmrand: Status, Clip speichern, Aufnahme, Screenshot und die neuesten Clips – ohne das große Fenster. Standard Alt+Z." },
             { "Klick aufs Tray-Symbol", "Was ein einfacher Klick aufs ReplayClip-Symbol unten rechts öffnet. Doppelklick öffnet immer das Hauptfenster." },
             { "Erneut starten", "Läuft ReplayClip schon im Hintergrund und du startest es nochmal (Startmenü, Windows-Suche, Verknüpfung): Seitenleiste oder Hauptfenster. Die Seitenleiste lädt die Bibliothek gar nicht erst – spart RAM." },
+            { "Discord-App-ID", "Die Application ID einer Discord-App namens „ReplayClip“ (discord.com/developers → New Application). Der App-Name steht im Status oben, darunter „Clipt <Spiel> · mit ReplayClip“." },
+            { "Discord-Status anzeigen", "Zeigt in Discord bei deinem Profil an, was du gerade clipst – z.B. „Clipt Minecraft · mit ReplayClip“. Erkennt Spiele im Vollbild/randlos und die Programme aus „Rewind nur, wenn …“. Ist Discord zu, passiert nichts." },
             { "Fenster schließen", "Was beim Schließen des Fensters passiert: ReplayClip läuft im Infobereich (Tray) weiter. Hier wählst du, ob und wie das angezeigt wird." },
             { "ffmpeg.exe", "FFmpeg macht die eigentliche Aufnahme. „Herunterladen“ richtet es automatisch ein." },
             { "Gerät", "Mikrofon oder Ausgabegerät, das auf dieser Spur aufgenommen wird." },
@@ -1114,6 +1116,12 @@ namespace ReplayClip
             cmbRel.SelectedIndex = settings.RelaunchOpens;
             cmbRel.SelectedIndexChanged += (s, e) => { settings.RelaunchOpens = cmbRel.SelectedIndex; settings.Save(); };
             Ui.Row(beh, "Erneut starten", cmbRel);
+            var chkDisc = new FxToggle { Text = "Discord-Status anzeigen („Clipt Minecraft · mit ReplayClip“)", Checked = settings.DiscordPresence, MaximumSize = new Size(Px(560), 0) };
+            chkDisc.CheckedChanged += (s, e) => { settings.DiscordPresence = chkDisc.Checked; settings.Save(); };
+            Ui.Row(beh, null, chkDisc);
+            var txtDisc = new TextBox { Text = settings.DiscordAppId };
+            txtDisc.TextChanged += (s, e) => { settings.DiscordAppId = txtDisc.Text.Trim(); settings.Save(); };
+            Ui.Row(beh, "Discord-App-ID", Ui.Field(txtDisc, Px(300), Settings.DefaultDiscordAppId.Length > 0 ? "leer = eingebaute ReplayClip-App" : "Application ID aus dem Discord Developer Portal", "game"));
             var chkSplash = new FxToggle { Text = "Startanimation beim ersten Öffnen des Fensters", Checked = settings.StartAnimation };
             chkSplash.CheckedChanged += (s, e) => { settings.StartAnimation = chkSplash.Checked; settings.Save(); };
             Ui.Row(beh, null, chkSplash);

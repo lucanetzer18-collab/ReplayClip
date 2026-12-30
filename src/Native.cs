@@ -172,6 +172,43 @@ namespace ReplayClip
         }
 
         /// <summary>Anzeigename der App im Vordergrund – bestimmt den Unterordner (wie bei NVIDIA).</summary>
+        [StructLayout(LayoutKind.Sequential)] struct WRECT { public int L, T, R, B; }
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out WRECT r);
+
+        static readonly string[] NotGames = { "explorer", "chrome", "msedge", "firefox", "opera", "brave", "vivaldi", "code", "devenv", "spotify", "discord",
+            "steam", "steamwebhelper", "epicgameslauncher", "battle.net", "ea", "eadesktop", "ubisoftconnect", "riotclientux", "notepad", "winword", "excel", "powerpnt",
+            "outlook", "teams", "ms-teams", "vlc", "mpc-hc64", "obs64", "taskmgr", "replayclip", "applicationframehost", "lockapp", "searchhost", "shellexperiencehost",
+            "startmenuexperiencehost", "textinputhost", "netflix", "wmplayer", "photos", "resolve", "premiere pro", "afterfx" };
+
+        /// <summary>
+        /// Läuft im Vordergrund vermutlich ein Spiel? (Vollbild/randlos über den ganzen Monitor, kein Browser/Launcher/Office)
+        /// oder eines der Programme aus der Auto-Rewind-Liste. Liefert den Anzeigenamen oder null.
+        /// </summary>
+        public static string ForegroundGame(System.Collections.Generic.List<string> alwaysGames)
+        {
+            try
+            {
+                IntPtr hwnd = GetForegroundWindow();
+                if (hwnd == IntPtr.Zero) return null;
+                uint pid; GetWindowThreadProcessId(hwnd, out pid);
+                if (pid == 0 || pid == (uint)Process.GetCurrentProcess().Id) return null;
+                string path = GetProcessPath((int)pid);
+                if (path == null) return null;
+                string exe = ExeKey(Path.GetFileName(path));
+                bool listed = alwaysGames != null && alwaysGames.Contains(exe) && exe != "discord";
+                if (!listed)
+                {
+                    if (Array.IndexOf(NotGames, exe) >= 0) return null;
+                    WRECT r; if (!GetWindowRect(hwnd, out r)) return null;
+                    var scr = System.Windows.Forms.Screen.FromHandle(hwnd).Bounds;
+                    bool full = r.L <= scr.Left && r.T <= scr.Top && r.R >= scr.Right && r.B >= scr.Bottom;
+                    if (!full) return null;
+                }
+                return ForegroundAppName();
+            }
+            catch { return null; }
+        }
+
         public static string ForegroundAppName()
         {
             try

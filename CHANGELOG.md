@@ -3,7 +3,10 @@
 Neue Einträge immer oben einfügen. Der Abschnitt mit der passenden Versionsnummer wird beim Release
 automatisch als Beschreibung übernommen und in der App beim Update angezeigt.
 
-## 26.12.5
+## 27.1.0
+- **Discord-Status** wie bei Medal: bei deinem Discord-Profil steht z.B. **„Clipt Minecraft · mit ReplayClip“** (mit Logo, Laufzeit und Knopf „ReplayClip holen“), bei Dauer-Aufnahme „Nimmt Minecraft auf“. Erkennt Spiele im Vollbild/randlos sowie die Programme aus „Rewind nur, wenn …“; Browser, Launcher & Co. werden ignoriert. An/aus unter Allgemein. Braucht eine Discord-App-ID (Allgemein › Discord-App-ID).
+- **RAM im Hintergrund**: Läuft ReplayClip nur im Tray, wird jetzt von selbst aufgeräumt (kurz nach dem Start und regelmäßig) – vorher erst nach einmal Öffnen und Schließen. Liegt der Rewind-Puffer im RAM, bleibt er bewusst im Arbeitsspeicher (vorher wurde er beim „Aufräumen“ in die Auslagerungsdatei geschoben – also doch auf die SSD geschrieben).
+- Enthält alles aus 26.12.5:
 - **Neue Seitenleiste** (wie früher das NVIDIA-Overlay): **Alt+Z** schiebt am rechten Bildschirmrand eine schlanke Leiste rein – Status (Rewind/Puffer/RAM), große Knöpfe für **Clip speichern**, **Aufnahme** und **Screenshot**, Rewind pausieren, und die **8 neuesten Clips** mit Vorschaubild (Klick = öffnen/schneiden, Rechtsklick = abspielen/im Explorer). Schließt bei Klick daneben oder Esc. Tastenkürzel änderbar unter Tastenkürzel › Seitenleiste.
 - **Spart RAM**: Ein Klick aufs Tray-Symbol und ein erneuter Start über Startmenü/Windows-Suche öffnen jetzt die Seitenleiste statt des großen Fensters (einstellbar unter Allgemein). Startet ReplayClip im Hintergrund, wird die Bibliothek erst geladen, wenn du das Hauptfenster wirklich öffnest. Doppelklick aufs Tray-Symbol öffnet weiterhin das Hauptfenster.
 - **Startanimation flüssig**: läuft jetzt in einem eigenen Fenster und eigenem Thread mit Bildschirm-Takt – sie ruckelt nicht mehr, während das Hauptfenster nebenbei lädt, und blendet weich aus statt das ganze Fenster nach oben zu schieben.
