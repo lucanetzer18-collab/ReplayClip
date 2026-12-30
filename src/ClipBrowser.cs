@@ -8,14 +8,20 @@ using System.Windows.Forms;
 
 namespace ReplayClip
 {
-    /// <summary>Vorschaubilder im Speicher (begrenzt), werden bei Bedarf über FFmpeg erzeugt.</summary>
+    /// <summary>
+    /// Vorschaubilder im Speicher (begrenzt), werden bei Bedarf über FFmpeg erzeugt. Laden und Dekodieren läuft immer
+    /// im Hintergrund – früher wurden vorhandene Vorschaubilder (und Screenshots in voller Größe!) direkt beim Zeichnen
+    /// im UI-Thread dekodiert, das ließ das Scrollen in neue Bereiche ruckeln.
+    /// </summary>
     public sealed class ThumbCache
     {
         readonly Control owner;
         readonly Dictionary<string, Bitmap> cache = new Dictionary<string, Bitmap>(StringComparer.OrdinalIgnoreCase);
         readonly LinkedList<string> lru = new LinkedList<string>();
+        readonly Dictionary<string, LinkedListNode<string>> nodes = new Dictionary<string, LinkedListNode<string>>(StringComparer.OrdinalIgnoreCase);
         readonly HashSet<string> pending = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         const int Max = 160;   // ~37 MB – mehr braucht keine Ansicht gleichzeitig
+        int generation;
         public event Action<string> Loaded;
 
         public ThumbCache(Control uiOwner) { owner = uiOwner; }
@@ -25,12 +31,18 @@ namespace ReplayClip
             Bitmap b;
             if (cache.TryGetValue(path, out b))
             {
-                lru.Remove(path);
-                lru.AddFirst(path);
+                LinkedListNode<string> n;
+                if (nodes.TryGetValue(path, out n) && n != lru.First) { lru.Remove(n); lru.AddFirst(n); }
                 return b;
             }
             if (pending.Add(path))
-                Thumbnailer.Request(path, (video, thumb) => LoadAsync(video, thumb));
+            {
+                int gen = generation;
+                System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    try { Thumbnailer.Request(path, (video, thumb) => LoadAsync(video, thumb, gen)); } catch { }
+                });
+            }
             return null;
         }
 
@@ -40,23 +52,36 @@ namespace ReplayClip
             foreach (var b in cache.Values) b.Dispose();
             cache.Clear();
             lru.Clear();
+            nodes.Clear();
             pending.Clear();
+            generation++;   // noch laufende Ladevorgänge verwerfen
         }
 
         public void Invalidate(string path)
         {
-            Bitmap b;
-            if (cache.TryGetValue(path, out b)) { cache.Remove(path); lru.Remove(path); b.Dispose(); }
+            Remove(path);
             pending.Remove(path);
         }
 
-        void LoadAsync(string video, string thumbPath)
+        void Remove(string path)
+        {
+            Bitmap b;
+            if (cache.TryGetValue(path, out b)) { cache.Remove(path); b.Dispose(); }
+            LinkedListNode<string> n;
+            if (nodes.TryGetValue(path, out n)) { lru.Remove(n); nodes.Remove(path); }
+        }
+
+        // höchstens 3 Bilder gleichzeitig dekodieren (ein 4K-Screenshot braucht ausgepackt ~33 MB)
+        static readonly System.Threading.SemaphoreSlim decodeSlots = new System.Threading.SemaphoreSlim(3);
+
+        void LoadAsync(string video, string thumbPath, int gen)
         {
             Bitmap bmp = null;
+            decodeSlots.Wait();
             try
             {
                 using (var ms = new MemoryStream(File.ReadAllBytes(thumbPath)))
-                using (var src = Image.FromStream(ms))
+                using (var src = Image.FromStream(ms, false, false))
                 {
                     bmp = new Bitmap(320, 180, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
                     using (var g = Graphics.FromImage(bmp))
@@ -69,31 +94,26 @@ namespace ReplayClip
                     }
                 }
             }
-            catch { }
+            catch { if (bmp != null) { bmp.Dispose(); bmp = null; } }
+            finally { decodeSlots.Release(); }
             if (bmp == null) return;
             Action a = () =>
             {
+                if (gen != generation) { bmp.Dispose(); return; }
                 pending.Remove(video);
-                Bitmap old;
-                if (cache.TryGetValue(video, out old)) { old.Dispose(); lru.Remove(video); }
+                Remove(video);
                 cache[video] = bmp;
-                lru.AddFirst(video);
-                while (lru.Count > Max)
-                {
-                    string last = lru.Last.Value;
-                    lru.RemoveLast();
-                    Bitmap ob;
-                    if (cache.TryGetValue(last, out ob)) { cache.Remove(last); ob.Dispose(); }
-                }
+                nodes[video] = lru.AddFirst(video);
+                while (lru.Count > Max) Remove(lru.Last.Value);
                 var h = Loaded;
                 if (h != null) h(video);
             };
             try
             {
-                if (owner.IsHandleCreated && owner.InvokeRequired) owner.BeginInvoke(a);
-                else if (owner.IsHandleCreated) a();
+                if (owner.IsHandleCreated && !owner.IsDisposed) owner.BeginInvoke(a);
+                else bmp.Dispose();
             }
-            catch { }
+            catch { bmp.Dispose(); }
         }
     }
 
@@ -208,6 +228,8 @@ namespace ReplayClip
             if (scrubPath != null && string.Equals(scrubPath, path, StringComparison.OrdinalIgnoreCase)) scrubPath = null;
             if (strips.ContainsKey(path)) DropStrip(path);
             DropScaled(path);
+            TileBmp tb;
+            if (tileCache.TryGetValue(path, out tb)) { tileCache.Remove(path); tileOrder.Remove(tb.Node); tb.Bmp.Dispose(); }
         }
 
         /// <summary>Speicher freigeben (z.B. wenn das Fenster in den Infobereich geht).</summary>
@@ -389,6 +411,7 @@ namespace ReplayClip
                     busy = full = true;
                 }
                 else if (scrollPos != scrollTarget) { scrollPos = scrollTarget; full = true; }
+                if (rehover && Math.Abs(scrollTarget - scrollPos) <= 0.5f) { rehover = false; Rehover(); }
                 double now = Anim.Now;
                 if (now - enterStart < 1.4 / Anim.Factor) busy = full = true;
                 else if (now - enterStart < 1.4 / Anim.Factor + 0.1) full = true; // letztes Bild der Einblendung
@@ -542,6 +565,7 @@ namespace ReplayClip
 
         void ClearGfxCache()
         {
+            ClearTileCache();
             foreach (var x in scaled.Values) x.Bmp.Dispose();
             scaled.Clear(); scaledOrder.Clear();
             foreach (var x in shadows.Values) x.Dispose();
@@ -761,11 +785,12 @@ namespace ReplayClip
             }
             var bold = Theme.Semi(9.5f);
             var small = Theme.F(8.5f);
-            int first = FirstVisible();
+            int first = FirstVisible(), last = first;
             for (int i = first; i < Items.Count; i++)
             {
                 var r = ItemRect(i);
                 if (r.Top > Height) break;
+                last = i;
                 if (r.Bottom < HeaderH) continue;
                 float enter = EnterAnim(i - first);
                 if (enter <= 0.001f) continue;
@@ -776,12 +801,91 @@ namespace ReplayClip
                 var pb = (Hover(it0) > 0.01f || sel.Contains(it0)) ? PaintBounds(r) : Rectangle.Inflate(r, 1, 1);
                 if (enter < 1) pb.Inflate(S(6), S(6));
                 if (!pb.IntersectsWith(clip)) continue;
+                if (enter >= 1 && DrawCached(g, it0, r, i, bold, small)) continue;
                 if (ListMode) DrawRow(g, Items[i], r, i, bold, small);
                 else DrawTile(g, Items[i], r, bold, small);
                 if (enter < 1)
                     using (var b = new SolidBrush(Gfx.Alpha(BackColor, (int)(255 * (1 - enter))))) g.FillRectangle(b, r.X - S(6), r.Y - S(6), r.Width + S(12), r.Height + S(12));
             }
             if (ListMode && clip.Top < HeaderH) DrawHeader(g);
+            // Vorschaubilder knapp außerhalb des Sichtbereichs schon mal laden – beim Scrollen sind sie dann da
+            if (Thumbs != null)
+            {
+                int ahead = Cols * (ListMode ? 8 : 2);
+                for (int i = Math.Max(0, first - ahead); i < Math.Min(Items.Count, last + 1 + ahead); i++)
+                    if (!Items[i].Placeholder) Thumbs.Get(ThumbOf(Items[i]));
+            }
+        }
+
+        // ---------------- Kachel-Cache ----------------
+        // Ruhige Kacheln/Zeilen (keine Maus darüber, nicht ausgewählt, Vorschaubild fertig eingeblendet) werden einmal
+        // als fertiges Bild gezeichnet und beim Scrollen nur noch kopiert. Vorher wurden bei jedem Scroll-Bild alle
+        // sichtbaren Kacheln samt Texten, Tags und runden Ecken komplett neu gezeichnet – das war der Ruckel-Grund.
+        sealed class TileBmp { public Bitmap Bmp; public long Key; public LinkedListNode<string> Node; }
+        readonly Dictionary<string, TileBmp> tileCache = new Dictionary<string, TileBmp>(StringComparer.OrdinalIgnoreCase);
+        readonly LinkedList<string> tileOrder = new LinkedList<string>();
+        const int TileCacheMax = 72;
+
+        long TileKey(ClipItem it, Rectangle r, int i, Bitmap thumb)
+        {
+            unchecked
+            {
+                long h = r.Width * 73856093L ^ r.Height * 19349663L;
+                h = h * 31 + (ListMode ? 1 + (i & 1) * 2 + ViewW * 7L : 0);
+                h = h * 31 + (thumb != null ? System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(thumb) : 0);
+                h = h * 31 + (it.Name ?? "").GetHashCode();
+                h = h * 31 + (it.Game ?? "").GetHashCode();
+                h = h * 31 + it.Date.Ticks;
+                h = h * 31 + it.Size;
+                h = h * 31 + (it.Meta.Favorite ? 7 : 3);
+                h = h * 31 + it.Meta.Duration.GetHashCode();
+                h = h * 31 + it.Meta.CutFrom.Length;
+                foreach (var t in it.Meta.Tags) h = h * 31 + t.GetHashCode() + Theme.TagColor(t).ToArgb();
+                h = h * 31 + Theme.Accent.ToArgb() + Theme.GameColor(it.Game).ToArgb() * 3L + BackColor.ToArgb() * 5L + Theme.Cut.ToArgb() * 11L;
+                return h;
+            }
+        }
+
+        bool DrawCached(Graphics g, ClipItem it, Rectangle r, int i, Font bold, Font small)
+        {
+            if (sel.Contains(it) || Hover(it) > 0.001f || it.Placeholder || renderPct.ContainsKey(it.Path) || thumbShown.ContainsKey(it.Path)) return false;
+            var thumb = Thumbs != null ? Thumbs.Get(ThumbOf(it)) : null;
+            if (thumb == null && !ListMode) return false;   // Lade-Schimmer ist animiert
+            long key = TileKey(it, r, i, thumb);
+            // Zeilen behalten ihre x-Lage (Spalten sind absolut), Kacheln werden ab (1,1) gezeichnet
+            int ox = ListMode ? 0 : r.X - 1;
+            TileBmp tb;
+            if (!tileCache.TryGetValue(it.Path, out tb) || tb.Key != key || tb.Bmp.Width != r.Right + 1 - ox || tb.Bmp.Height != r.Height + 2)
+            {
+                if (tb != null) { tb.Bmp.Dispose(); tileOrder.Remove(tb.Node); tileCache.Remove(it.Path); }
+                var bmp = new Bitmap(r.Right + 1 - ox, r.Height + 2, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+                using (var tg = Graphics.FromImage(bmp))
+                {
+                    tg.Clear(BackColor);
+                    tg.SmoothingMode = SmoothingMode.AntiAlias;
+                    tg.InterpolationMode = InterpolationMode.Bilinear;
+                    var r0 = new Rectangle(r.X - ox, 1, r.Width, r.Height);
+                    if (ListMode) DrawRow(tg, it, r0, i, bold, small); else DrawTile(tg, it, r0, bold, small);
+                }
+                tb = new TileBmp { Bmp = bmp, Key = key, Node = tileOrder.AddFirst(it.Path) };
+                tileCache[it.Path] = tb;
+                while (tileOrder.Count > TileCacheMax)
+                {
+                    string old = tileOrder.Last.Value;
+                    tileOrder.RemoveLast();
+                    TileBmp o;
+                    if (tileCache.TryGetValue(old, out o)) { tileCache.Remove(old); o.Bmp.Dispose(); }
+                }
+            }
+            else if (tb.Node != tileOrder.First) { tileOrder.Remove(tb.Node); tileOrder.AddFirst(tb.Node); }
+            g.DrawImageUnscaled(tb.Bmp, ox, r.Y - 1);
+            return true;
+        }
+
+        void ClearTileCache()
+        {
+            foreach (var t in tileCache.Values) t.Bmp.Dispose();
+            tileCache.Clear(); tileOrder.Clear();
         }
 
         void DrawEmpty(Graphics g)
@@ -1097,11 +1201,27 @@ namespace ReplayClip
             if (!Anim.Enabled) { hoverVal.Clear(); Invalidate(); }
         }
 
+        bool rehover;
+
+        /// <summary>Nach dem Scrollen: Kachel unter der Maus wieder hervorheben (während des Scrollens bleibt alles ruhig).</summary>
+        void Rehover()
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            var p = PointToClient(Cursor.Position);
+            if (ClientRectangle.Contains(p)) OnMouseMove(new MouseEventArgs(MouseButtons.None, 0, p.X, p.Y, 0));
+        }
+
         protected override void OnMouseWheel(MouseEventArgs e)
         {
             if (!vbar.Visible) return;
-            int step = ListMode ? RowH * 3 : (TileH + Gap) / 2 + S(20);
-            ScrollTo(scrollTarget - Math.Sign(e.Delta) * step * Math.Max(1, Math.Abs(e.Delta) / 120));
+            // Hover während des Scrollens aus: sonst leuchtet eine Kachel, die längst weggescrollt ist, und jede
+            // hervorgehobene Kachel muss in jedem Bild neu gezeichnet werden
+            if (hoverItem != null) { ScheduleStrip(null); hoverItem = null; }
+            rehover = true;
+            // anteilig zum Rad-Wert: Touchpads und Free-Spin-Räder melden viele kleine Schritte (z.B. 8 statt 120) –
+            // vorher sprang jeder davon eine ganze Rasterstufe weit, das wirkte hakelig und viel zu schnell.
+            float step = ListMode ? RowH * 3 : (TileH + Gap) / 2 + S(20);
+            ScrollTo(scrollTarget - e.Delta * step / 120f);
         }
 
         protected override bool IsInputKey(Keys keyData)

@@ -2,9 +2,14 @@
 Die Version steht in der Titelleiste und oben neben dem Namen.
 =====================================================================
 
-NEU IN 2.x – MODI OBEN IN DER LEISTE (Rewind / Aufnahme) + SCREENSHOT-KNOPF
-- Rewind: Replay-Puffer läuft immer, Alt+F10 speichert die letzten Minuten. Pausieren: Einstellungen > Aufnahme
-  > Rewind (oder Tray-Menü).
+SEITENLEISTE (Alt+Z) – WIE FRÜHER DAS NVIDIA-OVERLAY
+- Alt+Z (oder Klick aufs Tray-Symbol) schiebt links am Bildschirmrand eine schlanke Leiste rein: Status, Clip speichern,
+  Aufnahme, Screenshot, Rewind pausieren und die 8 neuesten Clips. Klick daneben oder Esc schließt sie.
+- Das große Fenster wird dafür nicht geladen – spart RAM. Doppelklick aufs Tray-Symbol öffnet das Hauptfenster.
+
+MODI OBEN IN DER LEISTE (Rewind / Aufnahme) + SCREENSHOT-KNOPF
+- Rewind: Replay-Puffer läuft immer, Alt+F10 speichert die letzten Minuten. Pausieren: Einstellungen > Video & Rewind,
+  Tray-Menü oder Seitenleiste. "Rewind nur, wenn eines dieser Programme läuft" (z.B. Discord) spart Strom und SSD.
 - Aufnahme: dauerhaft aufnehmen (Turniere usw.), Start/Stopp oben oder Alt+F9. Speicherort, Ordner und
   "GB frei halten" unter Einstellungen > Aufnahme-Modus. Während einer Aufnahme ist Rewind aus.
 - Screenshot: eigener Knopf oben oder Alt+F12, in jedem Modus. Bibliothek links: Clips / Aufnahmen / Screenshots.
@@ -35,7 +40,7 @@ ERSTER START
    SmartScreen meckert evtl. (unsigniert): "Weitere Informationen" -> "Trotzdem ausführen".
 2. Fehlt FFmpeg, erscheint oben ein Hinweis -> "Jetzt einrichten" -> "Herunterladen".
 3. Zahnrad oben rechts -> "Audiospuren": Spuren prüfen, "Test starten" zeigt Live-Pegel.
-4. "Buffer starten" – ab jetzt speichert Alt+F10 die letzten Minuten.
+4. Rewind startet von selbst – ab jetzt speichert Alt+F10 die letzten Minuten.
 
 BIBLIOTHEK (Hauptfenster)
 - Links: Alle Clips, Favoriten, Schnitte, Spiele/Apps und Tags – Klick filtert.
@@ -69,7 +74,8 @@ AUSSEHEN & SOUND (Einstellungen)
 
 UPDATES
 - ReplayClip prüft beim Start und alle 6 Stunden auf GitHub, ob es eine neue Version gibt.
-  Oben erscheint dann "ReplayClip x.y ist verfügbar" -> Neuerungen ansehen -> "Jetzt aktualisieren".
+  Oben erscheint dann "ReplayClip x.y.z ist verfügbar" -> Neuerungen ansehen -> "Jetzt aktualisieren".
+  Versionsschema: Jahr.Monat.Nummer (z.B. 27.1.1 = erstes Update im Januar 2027).
   Das Update wird geladen, die EXE ausgetauscht und ReplayClip startet neu.
 - Einstellungen > Updates: installierte Version, letzte Suche, Neuerungen, "Jetzt aktualisieren",
   automatisch suchen an/aus. Läuft ReplayClip im Hintergrund, kommt zusätzlich eine Windows-Mitteilung.
@@ -94,7 +100,10 @@ HINWEISE
   Instanz ebenfalls automatisch.
 - Viele Player spielen nur die ERSTE Tonspur ab. VLC: Audio > Audiospur. DaVinci Resolve:
   Clip-Attribute > Audio > Anzahl Spuren einstellen, dann neu auf die Timeline ziehen.
-- Der Puffer liegt als 2-Sekunden-Stücke auf der Platte (nicht im RAM). SSD empfohlen.
+- Der Puffer liegt automatisch im Arbeitsspeicher, wenn er höchstens ein Viertel des RAMs braucht (schont die SSD),
+  sonst als 2-Sekunden-Stücke im Puffer-Ordner (SSD empfohlen). Einstellbar unter Video & Rewind > Puffer-Ort.
+- Discord-Status: zeigt bei deinem Discord-Profil z.B. "Clipt Minecraft · mit ReplayClip" (Einstellungen > Allgemein).
+- Protokoll: %LOCALAPPDATA%\ReplayClip\Logs\replayclip.log – bei Problemen einfach mitschicken (Einstellungen > Über).
 - Geschützte Inhalte (Netflix etc.) werden schwarz aufgenommen.
 
 DATEIEN

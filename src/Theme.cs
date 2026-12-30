@@ -326,6 +326,13 @@ namespace ReplayClip
             if (f.IsHandleCreated) a(); else f.HandleCreated += (s, e) => a();
         }
 
+        /// <summary>Windows-eigene Ein-/Ausblend-Animation aus (sonst „geistert“ ein Fenster beim Zeigen/Verstecken).</summary>
+        public static void NoTransitions(Form f)
+        {
+            Action a = () => { try { int on = 1; DwmSetWindowAttribute(f.Handle, 3, ref on, 4); } catch { } };
+            if (f.IsHandleCreated) a(); else f.HandleCreated += (s, e) => a();
+        }
+
         public static void DarkScroll(Control c)
         {
             Action a = () => { try { SetWindowTheme(c.Handle, "DarkMode_Explorer", null); } catch { } };

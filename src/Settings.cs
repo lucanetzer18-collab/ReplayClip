@@ -51,10 +51,10 @@ namespace ReplayClip
         public int MonitorIndex = 0;
         public int Fps = 60;
         public string Codec = "h264";          // h264 | hevc
-        public string Encoder = "auto";
-        public int ControllerCombo = 0;
-        public int DiscordLimitMB = 10;
-        public bool HoverPreview = true;       // Bibliothek: Vorschau beim Überfahren        // Größenlimit für "Für Discord" (10 / 50 / 500)        // Controller-Kombination zum Speichern (0 = aus, siehe Gamepad.Names)        // auto | nvidia | amd | intel | cpu
+        public string Encoder = "auto";        // auto | nvidia | amd | intel | cpu
+        public int ControllerCombo = 0;        // Controller-Kombination zum Speichern (0 = aus, siehe Gamepad.Names)
+        public int DiscordLimitMB = 10;        // Größenlimit für „Für Discord“ (10 / 50 / 500)
+        public bool HoverPreview = true;       // Bibliothek: Vorschau beim Überfahren
         public int BitrateMbps = 30;
         public int BufferMinutes = 5;
         public bool DrawMouse = true;
@@ -63,27 +63,26 @@ namespace ReplayClip
 
         public uint SaveHotkeyMods = Native.MOD_ALT;
         public int SaveHotkeyKey = 0x79;       // F10
-        public uint ToggleHotkeyMods = Native.MOD_ALT;   // 2.0: Aufnahme starten/stoppen
+        public uint ToggleHotkeyMods = Native.MOD_ALT;   // Aufnahme starten/stoppen
         public int ToggleHotkeyKey = 0x78;     // F9
 
         public string SaveDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "ReplayClip");
         public string BufferDir = Path.Combine(AppDataDir, "Puffer");
         public string FfmpegPath = "";
 
-        public bool StartBufferOnLaunch = true;
         public bool StartMinimized = false;
         public bool NotifySound = true;
         public bool NotifyBalloon = false;
         public bool ResetBufferAfterSave = true;
 
         // Aussehen
-        public int AccentArgb = unchecked((int)0xFF966EFF);     // 2.0: Violett
-        public int SecondaryArgb = unchecked((int)0xFFFF4D8D);  // 2.0: Pink
+        public int AccentArgb = unchecked((int)0xFF966EFF);     // Violett
+        public int SecondaryArgb = unchecked((int)0xFFFF4D8D);  // Pink
         public int SettingsVersion = 2;
 
-        // ---- Modi (2.0) ----
+        // ---- Modi ----
         public int Mode = 0;                   // 0 = Rewind (Replay-Puffer), 1 = Aufnahme (dauerhaft)
-        public int LibView = 0;
+        public int LibView = 0;                // Bibliothek zeigt: 0 = Clips, 1 = Aufnahmen, 2 = Screenshots
         /// <summary>Weitere Ordner, die die Bibliothek zusätzlich durchsucht (z.B. zweite Platte) – alles erscheint als ein Pool.</summary>
         public List<string> ExtraDirs = new List<string>();
         /// <summary>Editor-Tasten (Aktion -> Keys inkl. Strg/Alt/Umschalt). Fehlt eine Aktion, gilt der Standard.</summary>
@@ -106,13 +105,12 @@ namespace ReplayClip
             System.Windows.Forms.Keys k;
             return EditorDefaults.TryGetValue(action, out k) ? k : System.Windows.Forms.Keys.None;
         }
-        public string EditorSaveDir = "";      // letzter gewählter Zielordner für Schnitte ("" = neben dem Original)
         public int ClipLimitGB = 0;            // Speicherlimit für Rewind-Clips (0 = aus): älteste werden gelöscht
-        public bool ClipLimitProtect = true;   // Favoriten und Clips mit Tags nie automatisch löschen                // Bibliothek zeigt: 0 = Clips, 1 = Aufnahmen, 2 = Screenshots
+        public bool ClipLimitProtect = true;   // Favoriten und Clips mit Tags nie automatisch löschen
         public bool OnboardingDone = false;    // Kurzanleitung beim ersten Start gezeigt
         public bool RewindPaused = false;      // Rewind-Puffer pausiert (Einstellungen)
-        public bool DiscordPresence = true;      // Discord-Status „Clipt Minecraft · mit ReplayClip“
-        public string DiscordAppId = "";         // Discord-Application-ID (leer = eingebaute)
+        public bool DiscordPresence = true;    // Discord-Status „Clipt Minecraft · mit ReplayClip“
+        public string DiscordAppId = "";       // Discord-Application-ID (leer = eingebaute)
         public const string DefaultDiscordAppId = "";
         public string DiscordId { get { return string.IsNullOrEmpty(DiscordAppId) ? DefaultDiscordAppId : DiscordAppId.Trim(); } }
         public uint QuickHotkeyMods = Native.MOD_ALT;   // Seitenleiste
@@ -197,7 +195,7 @@ namespace ReplayClip
         public string UpdateRepo = Updater.DefaultRepo;
         public string SkipUpdate = "";
         public string LastUpdateCheck = "";    // Zeitpunkt der letzten erfolgreichen Suche (ISO)
-        public string NotifiedUpdate = "";     // für diese Version wurde schon eine Windows-Mitteilung gezeigt        // tiefer Ton beim Drücken, Speicher-Sound danach höher
+        public string NotifiedUpdate = "";     // für diese Version wurde schon eine Windows-Mitteilung gezeigt
         public bool OverlayToast = true;
         public int OverlayPos = 0;             // 0 oben rechts, 1 oben links, 2 unten rechts, 3 unten links
 
@@ -211,7 +209,7 @@ namespace ReplayClip
         public Dictionary<string, int> TagColors = new Dictionary<string, int>(StringComparer.CurrentCultureIgnoreCase);
         public bool GalleryList = false;
         public int TileSize = 1;               // 0 klein, 1 mittel, 2 groß
-        public int GallerySort = 0;            // 0 neueste, 1 älteste, 2 Name, 3 Größe, 4 Dauer
+        public int GallerySort = 0;            // 0 neueste, 1 älteste, 2 Name, 3 Größe, 4 Dauer, 5 Spiel/App
         public bool ShowDetails = true;
 
         public static string FolderStructureLabel(int i)
@@ -295,7 +293,6 @@ namespace ReplayClip
             w("SaveDir", SaveDir);
             w("BufferDir", BufferDir);
             w("FfmpegPath", FfmpegPath);
-            w("StartBufferOnLaunch", StartBufferOnLaunch);
             w("SettingsVersion", SettingsVersion);
             w("Mode", Mode);
             w("LibView", LibView);
@@ -384,8 +381,9 @@ namespace ReplayClip
                 Directory.CreateDirectory(AppDataDir);
                 string tmp = FilePath + ".tmp";
                 File.WriteAllText(tmp, sb.ToString(), Encoding.UTF8);
-                if (File.Exists(FilePath)) File.Delete(FilePath);
-                File.Move(tmp, FilePath);
+                // atomar ersetzen – bricht der PC genau jetzt ab, bleibt die alte Datei heil
+                if (File.Exists(FilePath)) File.Replace(tmp, FilePath, null, true);
+                else File.Move(tmp, FilePath);
             }
             catch { }
         }
@@ -426,7 +424,6 @@ namespace ReplayClip
             s.SaveDir = GetStr(d, "SaveDir", s.SaveDir);
             s.BufferDir = GetStr(d, "BufferDir", s.BufferDir);
             s.FfmpegPath = GetStr(d, "FfmpegPath", s.FfmpegPath);
-            s.StartBufferOnLaunch = GetBool(d, "StartBufferOnLaunch", s.StartBufferOnLaunch);
             s.StartMinimized = GetBool(d, "StartMinimized", s.StartMinimized);
             s.NotifySound = GetBool(d, "NotifySound", s.NotifySound);
             s.NotifyBalloon = GetBool(d, "NotifyBalloon", s.NotifyBalloon);
@@ -472,7 +469,7 @@ namespace ReplayClip
                 }
             s.GalleryList = GetBool(d, "GalleryList", false);
             s.TileSize = Math.Max(0, Math.Min(2, GetInt(d, "TileSize", 1)));
-            s.GallerySort = Math.Max(0, Math.Min(4, GetInt(d, "GallerySort", 0)));
+            s.GallerySort = Math.Max(0, Math.Min(5, GetInt(d, "GallerySort", 0)));
             s.ShowDetails = GetBool(d, "ShowDetails", true);
             int n = GetInt(d, "TrackCount", 0);
             if (!d.ContainsKey("TrackCount")) s.Tracks = CreateDefault().Tracks;
@@ -499,7 +496,7 @@ namespace ReplayClip
             }
             s.ClipLimitProtect = GetBool(d, "ClipLimitProtect", true);
             foreach (var x in GetStr(d, "ExtraDirs", "").Split('|')) if (x.Trim().Length > 0) s.ExtraDirs.Add(x.Trim());
-            if (s.Mode == 2) s.Mode = 0;           // 2.0-Screenshot-Modus gibt es nicht mehr (Screenshot ist ein eigener Knopf)
+            if (s.Mode == 2) s.Mode = 0;           // alter Screenshot-Modus gibt es nicht mehr (Screenshot ist ein eigener Knopf)
             s.OnboardingDone = GetBool(d, "OnboardingDone", false);
             s.RewindPaused = GetBool(d, "RewindPaused", false);
             s.BufferStore = Math.Max(0, Math.Min(2, GetInt(d, "BufferStore", 0)));

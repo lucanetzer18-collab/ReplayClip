@@ -146,7 +146,11 @@ namespace ReplayClip
                 string tar = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "tar.exe");
                 if (!File.Exists(tar)) tar = "tar.exe";
                 var psi = new ProcessStartInfo(tar, "-xf \"" + zip + "\" -C \"" + tmp + "\"") { UseShellExecute = false, CreateNoWindow = true };
-                using (var p = Process.Start(psi)) p.WaitForExit(120000);
+                using (var p = Process.Start(psi))
+                {
+                    if (!p.WaitForExit(120000)) { try { p.Kill(); } catch { } throw new Exception("Entpacken dauert zu lange."); }
+                    if (p.ExitCode != 0) Log.Warn("Update: tar meldet Code " + p.ExitCode);
+                }
                 var exes = Directory.GetFiles(tmp, "ReplayClip.exe", SearchOption.AllDirectories);
                 if (exes.Length == 0) throw new Exception("ReplayClip.exe nicht im Update gefunden.");
                 string srcDir = Path.GetDirectoryName(exes[0]);
@@ -154,8 +158,10 @@ namespace ReplayClip
                 string appDir = Path.GetDirectoryName(exe);
                 string old = Path.Combine(appDir, Path.GetFileNameWithoutExtension(exe) + ".old.exe");
 
-                // Laufende EXE beiseite schieben (Umbenennen ist erlaubt, Überschreiben nicht)
+                // Laufende EXE beiseite schieben (Umbenennen ist erlaubt, Überschreiben nicht).
+                // Lässt sich eine alte .old.exe nicht löschen (noch gesperrt), einen freien Namen nehmen.
                 try { if (File.Exists(old)) File.Delete(old); } catch { }
+                if (File.Exists(old)) old = Path.Combine(appDir, Path.GetFileNameWithoutExtension(exe) + ".old" + DateTime.Now.Ticks + ".exe");
                 try { File.Move(exe, old); }
                 catch (UnauthorizedAccessException) { throw new Exception("Keine Schreibrechte im Programmordner (" + appDir + "). Bitte die Zip manuell entpacken oder ReplayClip in einen eigenen Ordner legen."); }
                 try
@@ -191,14 +197,17 @@ namespace ReplayClip
         public static void CleanupOld()
         {
             string exe = Application.ExecutablePath;
-            string old = Path.Combine(Path.GetDirectoryName(exe), Path.GetFileNameWithoutExtension(exe) + ".old.exe");
-            if (!File.Exists(old)) return;
+            string[] olds;
+            try { olds = Directory.GetFiles(Path.GetDirectoryName(exe), Path.GetFileNameWithoutExtension(exe) + ".old*.exe"); }
+            catch { return; }
+            if (olds.Length == 0) return;
             ThreadPool.QueueUserWorkItem(_ =>
             {
-                for (int i = 0; i < 30 && File.Exists(old); i++)
-                {
-                    try { File.Delete(old); } catch { Thread.Sleep(1000); }
-                }
+                foreach (var old in olds)
+                    for (int i = 0; i < 30 && File.Exists(old); i++)
+                    {
+                        try { File.Delete(old); } catch { Thread.Sleep(1000); }
+                    }
             });
         }
     }

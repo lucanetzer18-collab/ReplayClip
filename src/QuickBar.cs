@@ -27,7 +27,7 @@ namespace ReplayClip
     }
 
     /// <summary>
-    /// Schnell-Leiste am rechten Bildschirmrand (wie das frühere NVIDIA-Overlay): Status, Clip speichern, Aufnahme,
+    /// Schnell-Leiste am linken Bildschirmrand (wie das frühere NVIDIA-Overlay): Status, Clip speichern, Aufnahme,
     /// Screenshot und die neuesten Clips – ohne dass das große Hauptfenster geladen werden muss. Öffnet per Tastenkürzel
     /// (Standard Alt+Z), Klick aufs Tray-Symbol oder erneuten Programmstart; schließt bei Klick daneben oder Esc.
     /// </summary>
@@ -42,7 +42,6 @@ namespace ReplayClip
         Rectangle screen;
         bool closing, menuOpen;
         double animT0;
-        int fromX, toX;
 
         public static int BarWidth { get { return Theme.S(400); } }
 
@@ -60,6 +59,7 @@ namespace ReplayClip
             Font = Theme.F(9.5f);
             Text = "ReplayClip";
             thumbs = new ThumbCache(this);
+            Theme.NoTransitions(this);
 
             int pad = Theme.S(18), gap = Theme.S(10), w = BarWidth;
             int tw = (w - pad * 2 - gap * 2) / 3, th = Theme.S(104);
@@ -101,57 +101,113 @@ namespace ReplayClip
             get { var cp = base.CreateParams; cp.ExStyle |= 0x00000080; /* TOOLWINDOW: nicht in Alt+Tab */ return cp; }
         }
 
-        public bool IsOpen { get { return Visible && !closing; } }
+        public bool IsOpen { get { return (Visible || sliding) && !closing; } }
 
-        /// <summary>Am rechten Rand des Bildschirms mit der Maus aufschieben.</summary>
+        SlideLayer layer;
+        Bitmap snap;
+
+        /// <summary>Am linken Rand des Bildschirms mit der Maus aufschieben (wie das NVIDIA-Overlay).</summary>
         public void SlideIn()
         {
+            if (IsOpen && !sliding) { Activate(); return; }
+            StopSlide();
             screen = Screen.FromPoint(Cursor.Position).WorkingArea;
             int w = BarWidth;
-            Height = screen.Height;
-            Width = w;
-            list.Height = Height - list.Top - Theme.S(12);
-            toX = screen.Right - w;
-            fromX = screen.Right;
             closing = false;
+            SetBounds(screen.Left, screen.Top, w, screen.Height);
+            list.Height = Height - list.Top - Theme.S(12);
             UpdateState();
             RefreshClips();
-            Location = new Point(Anim.Enabled ? fromX : toX, screen.Top);
-            Opacity = Anim.Enabled ? 0 : 1;
-            Show();
-            Activate();
             tick.Start();
             SoundFx.Ui("open");
-            if (Anim.Enabled) { animT0 = Anim.Now; Anim.Run(StepIn); }
+            if (!Anim.Enabled) { ShowReal(); return; }
+            // Das Fenster selbst bewegt sich nie: Eine Ebene an der Endposition zeigt einen Schnappschuss,
+            // der von links hereingeschoben wird. So ragt nichts auf einen Nachbarmonitor und nichts ruckelt.
+            EnsureHandles(this);   // alle Steuerelemente anlegen, damit der Schnappschuss vollständig ist
+            if (!PrepareLayer(1.0, 0)) { ShowReal(); return; }
+            animT0 = Anim.Now; sliding = true;
+            Anim.Run(() =>
+            {
+                if (IsDisposed || closing || !sliding) return false;
+                double p = Math.Min(1, (Anim.Now - animT0) / 0.22 * Anim.Factor);
+                double e = 1 - Math.Pow(1 - p, 3);
+                if (p < 1) { layer.Present(1 - e, Math.Min(1, p * 1.8)); return true; }
+                if (!Visible) { layer.Present(0, 1); ShowReal(); return true; }   // echtes Fenster zeichnen lassen …
+                sliding = false;
+                layer.End();                                                      // … und erst ein Bild später die Ebene weg
+                return false;
+            });
         }
 
-        bool StepIn()
+        bool sliding;
+
+        static void EnsureHandles(Control c)
         {
-            if (IsDisposed || closing) return false;
-            double p = Math.Min(1, (Anim.Now - animT0) / 0.2 * Anim.Factor);
-            double e = 1 - Math.Pow(1 - p, 3);
-            Left = (int)(fromX + (toX - fromX) * e);
-            Opacity = Math.Min(1, p * 1.6);
-            return p < 1;
+            var h = c.Handle;
+            foreach (Control x in c.Controls) EnsureHandles(x);
+        }
+
+        void ShowReal()
+        {
+            if (!Visible) Show();
+            Update();
+            Activate();
+        }
+
+        void Snapshot()
+        {
+            if (snap != null && (snap.Width != Width || snap.Height != Height)) { snap.Dispose(); snap = null; }
+            if (snap == null) snap = new Bitmap(Width, Height, System.Drawing.Imaging.PixelFormat.Format32bppRgb);   // ohne Alpha: GDI-Text würde sonst Löcher reißen
+            try { DrawToBitmap(snap, new Rectangle(0, 0, Width, Height)); }
+            catch { using (var g = Graphics.FromImage(snap)) g.Clear(Theme.Bg); }
+        }
+
+        /// <summary>Ebene mit Schnappschuss vorbereiten. false = geht nicht (dann ohne Animation).</summary>
+        bool PrepareLayer(double offset, double alpha)
+        {
+            try
+            {
+                Snapshot();
+                if (layer == null || layer.IsDisposed) layer = new SlideLayer();
+                layer.Begin(snap, Bounds);
+                layer.Present(offset, alpha);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("Seitenleiste: Animation nicht möglich – " + ex.Message);
+                try { if (layer != null) layer.End(); } catch { }
+                return false;
+            }
+        }
+
+        void StopSlide()
+        {
+            sliding = false;
+            if (layer != null && !layer.IsDisposed) layer.End();
         }
 
         public void SlideOut()
         {
-            if (!Visible || closing) return;
+            if (closing) return;
+            if (!Visible) { if (sliding) HideNow(); return; }
             closing = true;
             tick.Stop();
             SoundFx.Ui("close");
             if (!Anim.Enabled) { Finish(); return; }
-            animT0 = Anim.Now;
-            int start = Left;
+            bool ok = PrepareLayer(0, 1);
+            Finish();
+            if (!ok) return;
+            animT0 = Anim.Now; sliding = true;
             Anim.Run(() =>
             {
-                if (IsDisposed) return false;
-                double p = Math.Min(1, (Anim.Now - animT0) / 0.16 * Anim.Factor);
-                Left = (int)(start + (screen.Right - start) * p * p);
-                Opacity = 1 - p;
-                if (p >= 1) { Finish(); return false; }
-                return true;
+                if (IsDisposed || !closing || !sliding) return false;
+                double p = Math.Min(1, (Anim.Now - animT0) / 0.17 * Anim.Factor);
+                layer.Present(p * p, 1 - p);
+                if (p < 1) return true;
+                sliding = false;
+                layer.End();
+                return false;
             });
         }
 
@@ -160,13 +216,13 @@ namespace ReplayClip
         {
             closing = true;
             tick.Stop();
+            StopSlide();
             Finish();
         }
 
         void Finish()
         {
             Hide();
-            Opacity = 1;
             thumbs.Clear();   // Speicher gleich wieder frei
             list.SetItems(new List<ClipRows.Row>());
         }
@@ -185,7 +241,12 @@ namespace ReplayClip
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { tick.Dispose(); thumbs.Clear(); }
+            if (disposing)
+            {
+                tick.Dispose(); thumbs.Clear();
+                if (layer != null) layer.Dispose();
+                if (snap != null) snap.Dispose();
+            }
             base.Dispose(disposing);
         }
 
@@ -244,7 +305,7 @@ namespace ReplayClip
             g.SmoothingMode = SmoothingMode.AntiAlias;
             int W = Width, pad = Theme.S(18);
             using (var b = new LinearGradientBrush(new Rectangle(0, 0, W, Height + 1), Gfx.Light(Theme.Panel, 0.02f), Theme.Bg, 90f)) g.FillRectangle(b, ClientRectangle);
-            using (var b = Gfx.Gradient(new RectangleF(0, 0, Theme.S(3), Height), Theme.Accent, Theme.Secondary, 90)) g.FillRectangle(b, 0, 0, Theme.S(3), Height);
+            using (var b = Gfx.Gradient(new RectangleF(W - Theme.S(3), 0, Theme.S(3), Height), Theme.Accent, Theme.Secondary, 90)) g.FillRectangle(b, W - Theme.S(3), 0, Theme.S(3), Height);
             // Kopf: Logo + Name
             var lr = new RectangleF(pad, Theme.S(20), Theme.S(30), Theme.S(30));
             using (var p = new Pen(Theme.Panel2, Theme.S(4))) g.DrawEllipse(p, lr);
@@ -287,12 +348,10 @@ namespace ReplayClip
                     try
                     {
                         if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) continue;
-                        foreach (var f in Directory.EnumerateFiles(root, "*.*", SearchOption.AllDirectories))
+                        foreach (var f in Library.Files(root, new[] { "*.mp4", "*.png", "*.jpg" }))
                         {
-                            string ext = Path.GetExtension(f).ToLowerInvariant();
-                            if (ext != ".mp4" && ext != ".png" && ext != ".jpg") continue;
                             string n = Path.GetFileName(f);
-                            if (n.StartsWith(".") || n.Contains(".tmp")) continue;
+                            if (n.StartsWith(".") || n.StartsWith("~") || n.Contains(".tmp")) continue;
                             found.Add(new FileInfo(f));
                         }
                     }
@@ -412,7 +471,7 @@ namespace ReplayClip
                 m.Items.Add("Öffnen / Schneiden", null, (s, a) => { var h = Open; if (h != null) h(path); });
                 m.Items.Add("Abspielen", null, (s, a) => { try { System.Diagnostics.Process.Start(path); } catch { } });
                 m.Items.Add("Im Explorer anzeigen", null, (s, a) => { var h = Folder; if (h != null) h(path); });
-                m.Closed += (s, a) => { var mo = MenuOpened; if (mo != null) mo(false); };
+                m.Closed += (s, a) => { var mo = MenuOpened; if (mo != null) mo(false); BeginInvoke(new Action(m.Dispose)); };
                 var o = MenuOpened; if (o != null) o(true);
                 m.Show(this, e.Location);
             }
@@ -473,5 +532,103 @@ namespace ReplayClip
                 TextRenderer.DrawText(g, Ago(r.When) + "  ·  " + (r.Image ? "Screenshot" : ClipBrowser.FmtSize(r.Size)), Theme.F(9f), new Rectangle(tx, row.Y + Theme.S(40), row.Right - tx - Theme.S(8), Theme.S(22)), Theme.TextDim, Gfx.Left);
             }
         }
+    }
+
+    /// <summary>
+    /// Durchklickbare Ebene (per-Pixel-Alpha) für die Ein-/Ausblende der Seitenleiste. Bleibt fest an der Endposition;
+    /// geschoben wird nur der Bildausschnitt (pptSrc) – günstig, flüssig und immer im eigenen Monitor.
+    /// </summary>
+    sealed class SlideLayer : Form
+    {
+        IntPtr memDc, hBmp, oldBmp;
+        Rectangle bounds;
+        int w;
+
+        public SlideLayer()
+        {
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            TopMost = true;
+            StartPosition = FormStartPosition.Manual;
+            Theme.NoTransitions(this);
+        }
+
+        protected override bool ShowWithoutActivation { get { return true; } }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var cp = base.CreateParams;
+                cp.ExStyle |= 0x00080000 /* LAYERED */ | 0x00000080 /* TOOLWINDOW */ | 0x00000020 /* TRANSPARENT */ | 0x08000000 /* NOACTIVATE */ | 0x00000008 /* TOPMOST */;
+                return cp;
+            }
+        }
+
+        /// <summary>Bild vorbereiten: links der Schnappschuss, rechts gleich breit durchsichtig.</summary>
+        public void Begin(Bitmap snap, Rectangle where)
+        {
+            Release();
+            bounds = where; w = where.Width;
+            using (var b = new Bitmap(w * 2, where.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+            {
+                using (var g = Graphics.FromImage(b))
+                {
+                    g.Clear(Color.Transparent);
+                    g.DrawImageUnscaled(snap, 0, 0);
+                }
+                hBmp = b.GetHbitmap(Color.FromArgb(0));
+            }
+            IntPtr screenDc = GetDC(IntPtr.Zero);
+            memDc = CreateCompatibleDC(screenDc);
+            ReleaseDC(IntPtr.Zero, screenDc);
+            oldBmp = SelectObject(memDc, hBmp);
+            var h = Handle;
+            SetWindowPos(Handle, (IntPtr)(-1), where.X, where.Y, where.Width, where.Height, 0x0010 /* NOACTIVATE */ | 0x0040 /* SHOWWINDOW */);
+        }
+
+        /// <summary>offset 0 = ganz drin, 1 = ganz links draußen; alpha 0…1.</summary>
+        public void Present(double offset, double alpha)
+        {
+            if (memDc == IntPtr.Zero || IsDisposed) return;
+            var dst = new POINT { X = bounds.X, Y = bounds.Y };
+            var size = new SIZE { cx = bounds.Width, cy = bounds.Height };
+            var src = new POINT { X = (int)Math.Round(Math.Max(0, Math.Min(1, offset)) * w), Y = 0 };
+            var bf = new BLENDFUNCTION { BlendOp = 0, BlendFlags = 0, SourceConstantAlpha = (byte)Math.Max(0, Math.Min(255, alpha * 255)), AlphaFormat = 1 };
+            UpdateLayeredWindow(Handle, IntPtr.Zero, ref dst, ref size, memDc, ref src, 0, ref bf, 2 /* ULW_ALPHA */);
+        }
+
+        public void End()
+        {
+            if (IsDisposed) return;
+            if (IsHandleCreated) ShowWindow(Handle, 0);
+            Release();
+        }
+
+        void Release()
+        {
+            try
+            {
+                if (memDc != IntPtr.Zero) { SelectObject(memDc, oldBmp); DeleteDC(memDc); }
+                if (hBmp != IntPtr.Zero) DeleteObject(hBmp);
+            }
+            catch { }
+            memDc = IntPtr.Zero; hBmp = IntPtr.Zero;
+        }
+
+        protected override void Dispose(bool disposing) { Release(); base.Dispose(disposing); }
+
+        [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
+        [StructLayout(LayoutKind.Sequential)] struct SIZE { public int cx, cy; }
+        [StructLayout(LayoutKind.Sequential, Pack = 1)] struct BLENDFUNCTION { public byte BlendOp, BlendFlags, SourceConstantAlpha, AlphaFormat; }
+        [DllImport("user32.dll")] static extern bool UpdateLayeredWindow(IntPtr hwnd, IntPtr hdcDst, ref POINT pptDst, ref SIZE psize, IntPtr hdcSrc, ref POINT pptSrc, int crKey, ref BLENDFUNCTION pblend, int dwFlags);
+        [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr hWnd);
+        [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
+        [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hWnd, int cmd);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+        [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr hDC);
+        [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr hdc);
+        [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr hDC, IntPtr obj);
+        [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
     }
 }

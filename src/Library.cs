@@ -478,7 +478,6 @@ namespace ReplayClip
             catch (Exception ex) { Log.Warn("Bibliothek: Tages-Sicherung fehlgeschlagen: " + ex.Message); }
         }
 
-        /// <summary>Alle Clips unter dem Speicherordner einlesen.</summary>
         /// <summary>Ordner-Optionen für Aufnahmen und Screenshots.</summary>
         public static readonly string[] StructureNames = { "Ungeordnet (alles in einen Ordner)", "Spiel/App", "Spiel/App \\ Monat", "Monat \\ Spiel/App", "Datum (ein Ordner pro Tag)" };
 
@@ -534,11 +533,7 @@ namespace ReplayClip
         {
             var list = new List<ClipItem>();
             if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) return list;
-            var all = new List<string>();
-            try { foreach (var pat in patterns) all.AddRange(Directory.GetFiles(root, pat, SearchOption.AllDirectories)); }
-            catch { return list; }
-            var files = all.ToArray();
-            foreach (var f in files)
+            foreach (var f in Files(root, patterns))
             {
                 string name = System.IO.Path.GetFileName(f);
                 if (name.StartsWith("~replayclip_edit_")) continue;
@@ -557,6 +552,37 @@ namespace ReplayClip
                 list.Add(it);
             }
             return list;
+        }
+
+        /// <summary>
+        /// Alle Dateien unter 'root' (rekursiv). Ein gesperrter Unterordner (z.B. „System Volume Information“ auf einem
+        /// Laufwerk) wird übersprungen, statt dass die ganze Bibliothek leer bleibt. Verknüpfte Ordner werden nicht verfolgt.
+        /// </summary>
+        public static List<string> Files(string root, string[] patterns)
+        {
+            var result = new List<string>();
+            var stack = new Stack<string>();
+            stack.Push(root);
+            while (stack.Count > 0)
+            {
+                string dir = stack.Pop();
+                try { foreach (var pat in patterns) result.AddRange(Directory.GetFiles(dir, pat)); } catch { }
+                try
+                {
+                    foreach (var sub in Directory.GetDirectories(dir))
+                    {
+                        try
+                        {
+                            var a = File.GetAttributes(sub);
+                            if ((a & FileAttributes.ReparsePoint) != 0 || ((a & FileAttributes.System) != 0 && (a & FileAttributes.Hidden) != 0)) continue;
+                        }
+                        catch { continue; }
+                        stack.Push(sub);
+                    }
+                }
+                catch { }
+            }
+            return result;
         }
 
         static readonly Regex Month = new Regex(@"^\d{4}-\d{2}$");

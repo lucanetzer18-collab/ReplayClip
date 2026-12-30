@@ -33,10 +33,12 @@ namespace ReplayClip
                        ",\"assets\":{\"large_image\":" + Q(LogoUrl) + ",\"large_text\":\"ReplayClip " + Program.Version + "\"}" +
                        ",\"buttons\":[{\"label\":\"ReplayClip holen\",\"url\":" + Q(RepoUrl) + "}]}";
             }
+            string id = (clientId ?? "").Trim();
+            on = on && id.Length > 0;
             lock (l)
             {
-                bool changed = on != wantOn || (clientId ?? "") != wantId || json != wantJson;
-                wantOn = on && !string.IsNullOrEmpty(clientId); wantId = (clientId ?? "").Trim(); wantJson = json;
+                bool changed = on != wantOn || id != wantId || json != wantJson;
+                wantOn = on; wantId = id; wantJson = json;
                 if (!changed) return;
                 if (worker == null && wantOn)
                 {
@@ -104,9 +106,12 @@ namespace ReplayClip
             }
         }
 
+        static readonly int Pid = Native.SelfPid;
+        
+
         static string Activity(string act, int nonce)
         {
-            return "{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":" + System.Diagnostics.Process.GetCurrentProcess().Id +
+            return "{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":" + Pid +
                    (act != null ? ",\"activity\":" + act : "") + "},\"nonce\":\"" + nonce + "\"}";
         }
 

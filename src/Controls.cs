@@ -188,7 +188,7 @@ namespace ReplayClip
             }
 
             var entries = new Dictionary<string, Entry>();
-            int own = Process.GetCurrentProcess().Id;
+            int own = Native.SelfPid;
             foreach (var p in Process.GetProcesses())
             {
                 try

@@ -1,4 +1,5 @@
-using System;
+﻿using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -65,16 +66,17 @@ namespace ReplayClip
         {
             var ci = CultureInfo.InvariantCulture;
             var sb = new StringBuilder("-hide_banner -loglevel error -nostdin -y -i ").Append(Ffmpeg.Q(file)).Append(' ');
-            // Ton: vorhandene Mix-Spur nehmen, sonst alle Spuren zusammenmischen
-            int n = info.AudioNames.Count, mix = -1;
-            for (int i = 0; i < n; i++) if ((info.AudioNames[i] ?? "").IndexOf("mix", StringComparison.OrdinalIgnoreCase) >= 0) { mix = i; break; }
-            if (n > 1 && mix < 0)
+            // Ton: Mix-Spur nehmen; sonst „Gesamt“ (ganzer PC-Sound) + Mikrofon; sonst alle Spuren zusammenmischen.
+            // Vorher wurden bei den Standard-Spuren (Gesamt, Discord, Mikro, Spotify, Rest) alle gemischt – Discord,
+            // Spotify und Spiel waren dann doppelt (und viel zu laut) im Clip, weil „Gesamt“ sie schon enthält.
+            var use = AudioPick(info.AudioNames);
+            if (use.Count > 1)
             {
                 sb.Append("-filter_complex \"");
-                for (int i = 0; i < n; i++) sb.Append("[0:a:").Append(i).Append(']');
-                sb.Append("amix=inputs=").Append(n).Append(":normalize=0:dropout_transition=0,alimiter=limit=0.97:level=false[a]\" -map \"[a]\" ");
+                foreach (int i in use) sb.Append("[0:a:").Append(i).Append(']');
+                sb.Append("amix=inputs=").Append(use.Count).Append(":normalize=0:dropout_transition=0,alimiter=limit=0.97:level=false[a]\" -map \"[a]\" ");
             }
-            else if (n > 0) sb.Append("-map 0:a:").Append(Math.Max(0, mix)).Append(' ');
+            else if (use.Count == 1) sb.Append("-map 0:a:").Append(use[0]).Append(' ');
             sb.Append("-map 0:v:0 -vf \"scale=-2:").Append(h).Append(":flags=bicubic,fps=").Append(fps).Append("\" ");
             sb.Append("-c:v ").Append(Encoders.Codec(kind, false)).Append(' ');
             switch (kind)
@@ -101,6 +103,24 @@ namespace ReplayClip
             p.WaitForExit();
             lock (e) err = e.ToString();
             return p.ExitCode;
+        }
+
+        /// <summary>Welche Tonspuren in den Discord-Clip kommen (Indizes).</summary>
+        public static List<int> AudioPick(List<string> names)
+        {
+            var r = new List<int>();
+            int n = names.Count;
+            Func<int, string, bool> has = (i, k) => (names[i] ?? "").IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0;
+            for (int i = 0; i < n; i++) if (has(i, "mix")) { r.Add(i); return r; }
+            for (int i = 0; i < n; i++)
+                if (has(i, "gesamt"))
+                {
+                    r.Add(i);
+                    for (int k = 0; k < n; k++) if (k != i && (has(k, "mikro") || has(k, "mic"))) r.Add(k);
+                    return r;
+                }
+            for (int i = 0; i < n; i++) r.Add(i);
+            return r;
         }
 
         static string LastLine(string s)

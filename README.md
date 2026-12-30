@@ -9,6 +9,9 @@ Schlanker Replay-Buffer für Windows 11 – wie NVIDIA Instant Replay, aber mit 
   - **Rewind** – behält immer die letzten 1–20 Minuten, **Alt+F10** speichert den Clip
   - **Aufnahme** – dauerhaft aufnehmen (z.B. Turniere), **Alt+F9** Start/Stopp, eigener Speicherort
   - **Screenshot** – jederzeit **Alt+F12**, eigener Speicherort und Ordnerstruktur, Bild-Editor (zuschneiden, Größe, Format)
+- **Seitenleiste** (**Alt+Z**, wie früher das NVIDIA-Overlay): Status, Clip/Aufnahme/Screenshot und die neuesten Clips – ohne das große Fenster zu laden
+- **Puffer im RAM** (automatisch, schont die SSD) oder auf der Platte; Rewind auf Wunsch nur, wenn z.B. Discord läuft
+- **Discord-Status** wie bei Medal: „Clipt Minecraft · mit ReplayClip“
 - Bild über Desktop Duplication + Grafikkarten-Encoder: **NVIDIA** (NVENC), **AMD** (AMF), **Intel/Onboard** (Quick Sync) – oder ohne Grafikkarte über den Prozessor
 - Bis zu 6 **getrennte Tonspuren**, z.B. Discord / restlicher PC-Sound / Mikrofon, Lautstärke je Spur bis 500 %
 - **Bibliothek**: Ordner je Spiel, Kachel- und Listenansicht, Tags mit eigenen Farben, Schnell-Tags 1–9, Favoriten, Drag & Drop nach Discord
@@ -38,11 +41,11 @@ Der Quellcode liegt in `src/` (C# 5, WinForms, .NET Framework 4.8).
 
 ## Neue Version veröffentlichen
 
-1. Version in `src/Program.cs` erhöhen (`AssemblyVersion` und `AssemblyFileVersion`, z.B. `1.5.1.0`).
-2. Oben in `CHANGELOG.md` einen Abschnitt `## 1.5.1` mit den Neuerungen einfügen.
+1. Version in `src/Program.cs` erhöhen (`AssemblyVersion` und `AssemblyFileVersion`, Schema Jahr.Monat.Nummer, z.B. `27.1.1.0`).
+2. Oben in `CHANGELOG.md` einen Abschnitt `## 27.1.1` mit den Neuerungen einfügen.
 3. Committen und auf `main` hochladen.
-4. GitHub Actions merkt die neue Versionsnummer, baut die EXE, packt `ReplayClip-1.5.1.zip` und veröffentlicht
-   das Release (inkl. Tag `v1.5.1`). Alle installierten ReplayClips bieten das Update danach automatisch an.
+4. GitHub Actions merkt die neue Versionsnummer, baut die EXE, packt `ReplayClip-27.1.1.zip` und veröffentlicht
+   das Release (inkl. Tag `v27.1.1`). Alle installierten ReplayClips bieten das Update danach automatisch an.
    Commits ohne neue Versionsnummer erzeugen kein Release.
 
 ## Drittanbieter

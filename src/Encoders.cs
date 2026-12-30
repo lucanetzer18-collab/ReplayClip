@@ -15,6 +15,7 @@ namespace ReplayClip
     public static class Encoders
     {
         static readonly Dictionary<string, bool> cache = new Dictionary<string, bool>();
+        static readonly Dictionary<string, DateTime> failedAt = new Dictionary<string, DateTime>();
         static readonly object l = new object();
 
         public static readonly string[] Prefs = { "auto", "nvidia", "amd", "intel", "cpu" };
@@ -69,6 +70,10 @@ namespace ReplayClip
             {
                 bool ok;
                 if (cache.TryGetValue(key, out ok)) return ok;
+                // Fehlschlag nur kurz merken: Nach Standby/Treiber-Neustart klappt der Test oft beim nächsten Mal wieder –
+                // sonst bliebe ReplayClip bis zum Neustart auf dem Prozessor-Encoder hängen.
+                DateTime t;
+                if (failedAt.TryGetValue(key, out t) && (DateTime.UtcNow - t).TotalSeconds < 60) return false;
             }
             bool result = false;
             try
@@ -79,7 +84,8 @@ namespace ReplayClip
                 else result = p.ExitCode == 0;
             }
             catch { }
-            lock (l) cache[key] = result;
+            lock (l) { if (result) { cache[key] = true; failedAt.Remove(key); } else failedAt[key] = DateTime.UtcNow; }
+            if (!result) Log.Info("Encoder nicht verfügbar: " + encoder);
             return result;
         }
 

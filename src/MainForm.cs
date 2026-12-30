@@ -34,7 +34,7 @@ namespace ReplayClip
 
         // Kopf
         HeaderBar header;
-        FxButton btnToggle, btnSaveNow, btnSettings;
+        FxButton btnSaveNow, btnSettings;
         Panel banner;
         Label bannerText;
         FxButton bannerButton;
@@ -242,8 +242,6 @@ namespace ReplayClip
             btnSaveNow.Padding = btnShot.Padding = new Padding(Px(18), 0, Px(10), 0);
             btnShot.Click += (s, e) => TakeScreenshot();
             Tips.Set(btnShot, "Screenshot");
-            btnToggle = new FxButton { Text = "Buffer starten", IconName = "record", Kind = FxKind.Primary, AutoSize = false, Size = new Size(Px(170), Px(40)) };
-            btnToggle.Click += (s, e) => ToggleBuffer();
             btnSettings = Ui.IconButton("settings", "Einstellungen", (s, e) => OpenSettings(null));
             btnSettings.Size = new Size(Px(40), Px(40));
             btnSettings.Radius = 20;
@@ -846,7 +844,7 @@ namespace ReplayClip
             }
             bool allFav = true;
             foreach (var it in sel) if (!it.Meta.Favorite) { allFav = false; break; }
-            detFav.Text = allFav ? "Favorit" : "Favorit";
+            detFav.Text = "Favorit";
             detFav.IconName = allFav ? "starfill" : "star";
             detFav.Toggled = allFav;
 
@@ -1024,7 +1022,9 @@ namespace ReplayClip
                         Clipboard.SetFileDropList(sc);
                     }
                     catch { }
-                    Toast.Show(this, "Bereit für Discord", ClipBrowser.FmtSize(new FileInfo(outFile).Length) + " – in der Zwischenablage, in Discord mit Strg+V einfügen.", "check", Theme.Accent,
+                    long len = 0;
+                    try { len = new FileInfo(outFile).Length; } catch { }
+                    Toast.Show(this, "Bereit für Discord", ClipBrowser.FmtSize(len) + " – in der Zwischenablage, in Discord mit Strg+V einfügen.", "check", Theme.Accent,
                         null, () => Shell.SelectInExplorer(outFile));
                 }));
         }
@@ -1148,7 +1148,7 @@ namespace ReplayClip
             if (name == null) return;
             name = Native.SafeFileName(name.Trim());
             if (name.Length == 0 || name == it.Name) return;
-            string target = Path.Combine(Path.GetDirectoryName(it.Path), name + ".mp4");
+            string target = Path.Combine(Path.GetDirectoryName(it.Path), name + Path.GetExtension(it.Path));   // Screenshots bleiben .png/.jpg
             if (File.Exists(target)) { FxDialog.Info(this, "Name schon vergeben", "Es gibt schon einen Clip mit diesem Namen.", "warning"); return; }
             try
             {
@@ -1202,6 +1202,7 @@ namespace ReplayClip
             m.Items.Add(new ToolStripSeparator());
             var del = m.Items.Add("In den Papierkorb  (Entf)", null, (s, e) => DeleteSelected());
             del.ForeColor = Theme.Danger;
+            m.Closed += (s, e) => BeginInvoke(new Action(m.Dispose));
             m.Show(screen);
         }
 
@@ -1248,7 +1249,7 @@ namespace ReplayClip
             ed.Exported += (target, overwrite) => OnExported(ed, path, target, overwrite);
             ed.DeleteRequested += DeleteFromEditor;
             ed.ExportStarted += (src, target, overwrite) => OnExportStarted(src, target, overwrite);
-            ed.ExportProgress += (target, pct) => browser.SetRendering(RenderKey(target), pct);
+            ed.ExportProgress += (target, pct) => browser.SetRendering(target, pct);
             ed.ExportFailed += (target, err) => { EndRendering(target); Toast.Show(this, "Schnitt fehlgeschlagen", err, "warning", Theme.Danger); };
             ed.Show(this);
         }
@@ -1273,8 +1274,6 @@ namespace ReplayClip
             browser.SetRendering(target, 0);
             Toast.Show(this, "Schnitt wird gespeichert", Path.GetFileName(target) + " – läuft im Hintergrund.", "save", Theme.Secondary);
         }
-
-        string RenderKey(string target) { return target; }
 
         void EndRendering(string target)
         {
@@ -1354,8 +1353,10 @@ namespace ReplayClip
             base.OnHandleCreated(e);
             FlushPendingUi();
             RegisterHotkeys();
-            BeginInvoke(new Action(AfterStartup));
+            if (!startedUp) { startedUp = true; BeginInvoke(new Action(AfterStartup)); }   // nur einmal, auch wenn Windows das Handle neu anlegt
         }
+
+        bool startedUp;
 
         void AfterStartup()
         {
@@ -1572,7 +1573,7 @@ namespace ReplayClip
             Anim.Over(banner, 0.2f, t => banner.Height = (int)(h0 * (1 - t)), () => { banner.Visible = false; banner.Height = Px(46); });
         }
 
-        // ======================= Modi (2.0) =======================
+        // ======================= Modi =======================
 
         string LibraryRoot()
         {
@@ -1824,7 +1825,7 @@ namespace ReplayClip
                 }
                 lastHeap = GC.GetTotalMemory(false);
                 if (!recorder.InRam)
-                    Native.SetProcessWorkingSetSize(Process.GetCurrentProcess().Handle, (IntPtr)(-1), (IntPtr)(-1));
+                    using (var me = Process.GetCurrentProcess()) Native.SetProcessWorkingSetSize(me.Handle, (IntPtr)(-1), (IntPtr)(-1));
             }
             catch { }
         }
@@ -2112,7 +2113,7 @@ namespace ReplayClip
                 finally { bmp.Dispose(); }
                 OnUi(() =>
                 {
-                    if (err != null) { ShowBanner("Screenshot nicht gespeichert: " + err, null, null); return; }
+                    if (err != null) { if (thumb != null) thumb.Dispose(); ShowBanner("Screenshot nicht gespeichert: " + err, null, null); return; }
                     var m = Library.Get(file);
                     m.App = app;
                     Library.SaveSoon();
@@ -2227,11 +2228,6 @@ namespace ReplayClip
 
         // ======================= Recorder-Steuerung =======================
 
-        void ToggleBuffer()
-        {
-            if (recorder.IsActive) StopBuffer(); else StartBuffer();
-        }
-
         void StartBuffer()
         {
             settings.Save();
@@ -2239,20 +2235,17 @@ namespace ReplayClip
             statusMsg = "Starte …";
             starting = true;
             UpdateStatus();
-            btnToggle.Enabled = false;
             var snapshot = settings.Clone();
             ThreadPool.QueueUserWorkItem(_ => recorder.Start(snapshot));
         }
 
         void StopBuffer()
         {
-            btnToggle.Enabled = false;
             ThreadPool.QueueUserWorkItem(_ => recorder.Stop());
         }
 
         void RestartBuffer()
         {
-            btnToggle.Enabled = false;
             starting = true;
             UpdateStatus();
             var snapshot = settings.Clone();
@@ -2265,7 +2258,6 @@ namespace ReplayClip
 
         void OnRecorderState(bool on, string msg)
         {
-            btnToggle.Enabled = true;
             starting = msg != null && msg.Contains("starte neu");
             statusMsg = on ? "" : (msg ?? "");
             if (!on && !string.IsNullOrEmpty(msg) && msg != "Replay-Buffer gestoppt" && !msg.Contains("starte neu"))
@@ -2337,7 +2329,7 @@ namespace ReplayClip
             bool shown = false;
             Action<Image> show = img =>
             {
-                if (shown) return;
+                if (shown) { if (img != null) img.Dispose(); return; }
                 shown = true;
                 Toast.Show(this, "Clip gespeichert", game + (dur.Length > 0 ? "  ·  " + dur : "") + "\nKlicken zum Anzeigen", "check", Theme.Accent, img,
                     () => { ShowFromTray(); filterKind = 1; RebuildNav(); txtSearch.Text = ""; ApplyFilter(); browser.SelectPath(file); });
@@ -2394,7 +2386,7 @@ namespace ReplayClip
         protected override void OnVisibleChanged(EventArgs e)
         {
             base.OnVisibleChanged(e);
-            if (Visible && header != null) header.Wake();
+            if (Visible && header != null) { header.Wake(); UpdateStatus(); }
         }
 
         void UpdateMeters()
@@ -2415,6 +2407,11 @@ namespace ReplayClip
             trayToggle.Text = settings.RewindPaused ? "Rewind fortsetzen" : "Rewind pausieren";
             string hk = HotkeyBox.Format(settings.SaveHotkeyMods, settings.SaveHotkeyKey);
             bool rec = recorder.IsRecordingFile;
+            if (rec || on) starting = false;
+            string tt = on ? "ReplayClip " + Program.Version + " – aktiv (" + hk + ")" : "ReplayClip " + Program.Version + " – aus";
+            if (tt.Length > 63) tt = tt.Substring(0, 63);
+            if (tray.Text != tt) tray.Text = tt;
+            if (!Visible || WindowState == FormWindowState.Minimized) return;   // Fenster zu: Kopfzeile erst beim Öffnen aktualisieren
             if (modeSwitch.Selected != settings.Mode) modeSwitch.Selected = settings.Mode;
             // Aktionsknopf passend zum Modus
             if (settings.Mode == 1)
@@ -2424,14 +2421,6 @@ namespace ReplayClip
                 btnSaveNow.Kind = rec ? FxKind.Danger : FxKind.Primary;
                 btnSaveNow.Enabled = !starting;
                 btnSaveNow.Hint = settings.ToggleHotkeyKey != 0 ? HotkeyBox.Format(settings.ToggleHotkeyMods, settings.ToggleHotkeyKey) : null;
-            }
-            else if (settings.Mode == 2)
-            {
-                btnSaveNow.Text = "Screenshot";
-                btnSaveNow.IconName = "camera";
-                btnSaveNow.Kind = FxKind.Primary;
-                btnSaveNow.Enabled = true;
-                btnSaveNow.Hint = settings.ShotHotkeyKey != 0 ? HotkeyBox.Format(settings.ShotHotkeyMods, settings.ShotHotkeyKey) : null;
             }
             else
             {
@@ -2490,8 +2479,6 @@ namespace ReplayClip
             }
             header.Invalidate();
             if (btnSaveNow.GetPreferredSize(Size.Empty).Width != btnSaveNow.Width) LayoutHeader();
-            string tt = on ? "ReplayClip " + Program.Version + " – aktiv (" + hk + ")" : "ReplayClip " + Program.Version + " – aus";
-            tray.Text = tt.Length > 63 ? tt.Substring(0, 63) : tt;
 
             if (on)
             {

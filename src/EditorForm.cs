@@ -500,7 +500,7 @@ namespace ReplayClip
 
         VideoView video;
         PreviewPlayback playback;
-        double playUntil, playFrom;
+        double playUntil;
         FrameGrabber grabber;
         DateTime restartAt = DateTime.MaxValue;
         int loadToken;
@@ -836,7 +836,7 @@ namespace ReplayClip
             StopPlayback();
             if (from >= st.Duration - 0.05) from = st.In;
             st.Pos = from;
-            playFrom = from;
+
             playUntil = Math.Min(until, st.Duration);
             var sz = TargetSize();
             double fps = Math.Max(15, Math.Min(60, info.Fps));

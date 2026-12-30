@@ -84,7 +84,7 @@ namespace ReplayClip
         }
     }
 
-    /// <summary>Replay-Buffer: FFmpeg (ddagrab + NVENC) schreibt 2-s-Segmente auf die Platte, ältere werden gelöscht.</summary>
+    /// <summary>Replay-Buffer: FFmpeg (ddagrab + Grafikkarten-Encoder) schreibt in den RAM-Puffer oder 2-s-Segmente auf die Platte; Ältestes fällt weg.</summary>
     public sealed class Recorder
     {
         const int SegmentSeconds = 2;
@@ -171,7 +171,7 @@ namespace ReplayClip
             cfg.Codec = hevc ? "hevc" : "h264";
             EncoderLabel = Encoders.Label(encKind) + (hevc ? " · HEVC" : " · H.264");
 
-            engine = new AudioEngine(cfg.Tracks, "ReplayClip_" + Process.GetCurrentProcess().Id + "_" + Environment.TickCount);
+            engine = new AudioEngine(cfg.Tracks, "ReplayClip_" + Native.SelfPid + "_" + Environment.TickCount);
             engine.Start();
             long startUs = engine.StartClock();
 
@@ -493,7 +493,7 @@ namespace ReplayClip
                 if (why == null && since > limit) why = "seit " + (int)since + " s keine neuen Bilddaten";
                 if (why != null)
                 {
-                    if (why != null) Log.Warn("Wächter: " + why + " – FFmpeg wird neu gestartet.");
+                    Log.Warn("Wächter: " + why + " – FFmpeg wird neu gestartet.");
                     try { p.Kill(); } catch { }
                     try { p.WaitForExit(5000); } catch { }
                     return why;
@@ -622,7 +622,7 @@ namespace ReplayClip
             var trackNames = new List<string>();
             foreach (var t in cfg.Tracks) trackNames.Add(t.Name);
             var started = SaveStarted;
-            if (started != null) started();
+            try { if (started != null) started(); } catch (Exception ex) { Log.Error("SaveStarted", ex); }
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 try
@@ -740,13 +740,11 @@ namespace ReplayClip
 
             var err = new StringBuilder();
             var p2 = Ffmpeg.Launch(ffPath, args.ToString(), true, err);
-            try
-            {
-                var stdin = p2.StandardInput.BaseStream;
-                feed(stdin);
-                stdin.Close();
-            }
+            var stdin = p2.StandardInput.BaseStream;
+            try { feed(stdin); }
             catch (IOException) { /* FFmpeg hat abgebrochen – Fehler unten */ }
+            catch { try { p2.Kill(); } catch { } throw; }
+            finally { try { stdin.Close(); } catch { } }
             if (!p2.WaitForExit(180000)) { try { p2.Kill(); } catch { } throw new Exception("Speichern dauerte zu lange."); }
             p2.WaitForExit();
             if (p2.ExitCode != 0 || !File.Exists(file) || new FileInfo(file).Length < 1024)

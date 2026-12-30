@@ -51,7 +51,6 @@ namespace ReplayClip
                 marshal = new Control();
                 var h = marshal.Handle; // Handle auf dem UI-Thread erzeugen
                 tickAction = Tick;
-                try { Native.timeBeginPeriod(1); } catch { }
                 thread = new System.Threading.Thread(Loop) { IsBackground = true, Name = "Anim", Priority = System.Threading.ThreadPriority.AboveNormal };
                 thread.Start();
             }
@@ -62,9 +61,16 @@ namespace ReplayClip
         static void Loop()
         {
             double prev = Now;
+            bool fine = false;
             while (true)
             {
-                if (!active) { wake.WaitOne(); prev = Now; continue; }
+                if (!active)
+                {
+                    // Ruhe: feinen Windows-Takt wieder abgeben (spart Strom/CPU, solange nur der Tray läuft)
+                    if (fine) { try { Native.timeEndPeriod(1); } catch { } fine = false; }
+                    wake.WaitOne(); prev = Now; continue;
+                }
+                if (!fine) { try { Native.timeBeginPeriod(1); } catch { } fine = true; }
                 bool waited = false;
                 if (dwmOk)
                 {
@@ -146,7 +152,6 @@ namespace ReplayClip
         }
 
         public static float EaseOut(float t) { t = 1 - t; return 1 - t * t * t; }
-        public static float EaseInOut(float t) { return t < 0.5f ? 4 * t * t * t : 1 - (float)Math.Pow(-2 * t + 2, 3) / 2; }
     }
 
     /// <summary>
@@ -994,7 +999,7 @@ namespace ReplayClip
     public class FxSlider : Control, IFxControl
     {
         int min, max = 100, val;
-        public int SmallChange = 1, LargeChange = 10, TickFrequency;
+        public int SmallChange = 1, LargeChange = 10;
         public TickStyle TickStyle;
         public int DefaultValue = int.MinValue;
         public Color? FillColor;
@@ -1805,7 +1810,7 @@ namespace ReplayClip
 
         public static void Show(Form host, string title, string text, string icon, Color color, Image thumb = null, Action click = null)
         {
-            if (host == null || host.IsDisposed || !host.Visible) return;
+            if (host == null || host.IsDisposed || !host.Visible) { if (thumb != null) thumb.Dispose(); return; }
             var t = new Toast(host, title, text, icon, color, thumb, click);
             host.Controls.Add(t);
             t.BringToFront();
@@ -1863,6 +1868,12 @@ namespace ReplayClip
 
         void Close() { closing = true; slide.To(0); }
 
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && thumb != null) thumb.Dispose();   // Vorschaubild gehört dem Hinweis
+            base.Dispose(disposing);
+        }
+
         protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hovered = true; }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hovered = false; }
 
@@ -1913,7 +1924,7 @@ namespace ReplayClip
         static volatile StartSplash current;
         readonly Font fTitle, fSub;
         readonly string version;
-        readonly Color cBg, cPanel, cPanel2, cAccent, cSec, cRec, cText, cDim;
+        readonly Color cBg, cPanel2, cAccent, cSec, cRec, cText, cDim;
         Bitmap bg;
         readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
         double skipAt = -1;
@@ -1925,7 +1936,7 @@ namespace ReplayClip
         StartSplash(Rectangle bounds, Font title, Font sub)
         {
             fTitle = title; fSub = sub; version = Program.Version;
-            cBg = Theme.Bg; cPanel = Theme.Panel; cPanel2 = Theme.Panel2; cAccent = Theme.Accent; cSec = Theme.Secondary; cRec = Theme.Rec; cText = Theme.Text; cDim = Theme.TextDim;
+            cBg = Theme.Bg; cPanel2 = Theme.Panel2; cAccent = Theme.Accent; cSec = Theme.Secondary; cRec = Theme.Rec; cText = Theme.Text; cDim = Theme.TextDim;
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
@@ -1936,6 +1947,7 @@ namespace ReplayClip
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.Opaque, true);
             Cursor = Cursors.Hand;
             Opacity = 0.995;   // gleich als transparentes Fenster anlegen – kein Umschalten mitten in der Animation
+            Theme.NoTransitions(this);
         }
 
         protected override bool ShowWithoutActivation { get { return true; } }
@@ -2099,6 +2111,7 @@ namespace ReplayClip
             AutoScaleMode = AutoScaleMode.None;
             DoubleBuffered = true;
             Opacity = 0.86;
+            Theme.NoTransitions(this);
         }
 
         protected override bool ShowWithoutActivation { get { return true; } }
@@ -2183,6 +2196,7 @@ namespace ReplayClip
             Size = new Size(Theme.S(330), Theme.S(70));
             Opacity = 0;
             Theme.RoundCorners(this);
+            Theme.NoTransitions(this);
         }
 
         protected override bool ShowWithoutActivation { get { return true; } }

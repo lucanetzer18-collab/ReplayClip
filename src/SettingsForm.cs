@@ -159,7 +159,7 @@ namespace ReplayClip
         Label lblFfmpegState;
         FxButton btnDownload;
         // Allgemein
-        FxToggle chkAutostart, chkAutoBuffer, chkMinimized, chkUpdate;
+        FxToggle chkAutostart, chkMinimized, chkUpdate;
         TextBox txtRepo;
         Label lblUpdate;
 
@@ -298,16 +298,16 @@ namespace ReplayClip
             { "Bitrate", "Datenmenge pro Sekunde = Qualität und Dateigröße. 1080p60: 20–30 Mbit/s gut, 40–50 sehr gut. Mehr Bitrate = größere Clips und mehr Puffer-Speicher." },
             { "Pufferlänge", "So viele Minuten hält Rewind ständig bereit. Beim Speichern landet genau dieser Zeitraum im Clip." },
             { "Puffer-Ort", "Wo die letzten Minuten zwischengespeichert werden. Arbeitsspeicher schont die SSD (keine Dauer-Schreiblast), braucht aber RAM. Automatisch nimmt RAM, wenn höchstens ein Viertel davon gebraucht wird." },
-            { "Programme", "Prozessnamen wie im Task-Manager, ohne .exe, mit ; getrennt – z.B. discord; valorant. Läuft eins davon, startet Rewind." },
-            { "Puffer-Ordner", "Nur wenn der Puffer auf der Platte liegt: hier landen die 2-s-Stücke. Am besten eine schnelle SSD mit etwas Platz." },
+            { "Programme", "Prozessnamen wie im Task-Manager, ohne .exe, mit ; getrennt – z.B. discord; valorant. Läuft eins davon, startet Rewind automatisch; 30 s nachdem alle zu sind, stoppt es." },
+            { "Puffer-Ordner", "Nur wenn der Puffer auf der Platte liegt: hier landen die 2-s-Stücke. Am besten eine schnelle SSD mit etwas Platz. Wird beim Stoppen automatisch geleert." },
             { "Clips speichern in", "Hauptordner für deine Rewind-Clips. Darunter legt ReplayClip je nach Ordnerstruktur Spiel- oder Monatsordner an." },
             { "Ordnerstruktur", "Wie Clips einsortiert werden – z.B. ein Ordner pro Spiel/App. Spiel-Ordner erscheinen links unter „Spiele & Apps“." },
-            { "Weitere Ordner", "Zusätzliche Ordner (z.B. eine zweite Platte), die in der Bibliothek mit angezeigt werden – alles wie ein großer Pool." },
-            { "Speicherlimit", "Ab dieser Größe werden die ältesten Clips automatisch gelöscht. 0 = aus." },
+            { "Weitere Ordner", "Für Fortgeschrittene: zusätzliche Ordner (z.B. eine zweite Platte oder alte Clips), die in der Bibliothek mit angezeigt werden – alles wie ein großer Pool. Videos bei Clips/Aufnahmen, Bilder bei Screenshots." },
+            { "Speicherlimit", "Ab dieser Größe löscht ReplayClip die ältesten Clips endgültig (nicht Papierkorb), bis wieder genug Platz ist. Gilt nur für Rewind-Clips im Speicherort. 0 = aus." },
             { "Speicherplatz", "Wie viel Platz deine Clips gerade belegen und wie viel auf der Platte noch frei ist." },
             { "Vorschau", "Vorschau in der Bibliothek, wenn du mit der Maus über einen Clip fährst." },
-            { "Nach dem Schneiden", "Was nach dem Speichern eines Schnitts passiert – z.B. Editor schließen oder Ordner öffnen." },
-            { "„Für Discord“", "Zielgröße für „Für Discord“-Export. Der Clip wird so komprimiert, dass er unter dieses Upload-Limit passt." },
+            { "Nach dem Schneiden", "Was mit dem Original passiert, wenn du einen Schnitt speicherst. Schnitte liegen neben dem Original als „… (Schnitt).mp4“, übernehmen dessen Tags und sind als SCHNITT markiert." },
+            { "„Für Discord“", "Zielgröße für „Für Discord“: Der Clip wird so klein gerechnet, dass er unter dieses Upload-Limit passt, und landet in der Zwischenablage (Strg+V in Discord)." },
             { "Clip speichern", "Tastenkürzel, das die letzten Minuten als Clip speichert. Funktioniert auch im Spiel. Esc = Taste entfernen." },
             { "Aufnahme an/aus", "Startet/stoppt eine Dauer-Aufnahme. Esc = Taste entfernen." },
             { "Screenshot", "Tastenkürzel für einen Screenshot des aktuellen Bildschirms." },
@@ -316,15 +316,15 @@ namespace ReplayClip
             { "Ordner", "Speicherort für diese Dateien." },
             { "Lautstärke", "Lautstärke der ReplayClip-Sounds (nicht die der Aufnahme)." },
             { "Clip gespeichert", "Sound, der beim erfolgreichen Speichern eines Clips gespielt wird." },
-            { "Position", "In welcher Bildschirmecke die kurzen Einblendungen erscheinen (Clip gespeichert, läuft im Hintergrund …)." },
-            { "Primärfarbe", "Hauptfarbe der Oberfläche (Knöpfe, Markierungen)." },
-            { "Sekundärfarbe", "Zweite Farbe für Verläufe und Akzente." },
+            { "Position", "In welcher Bildschirmecke die kurzen Einblendungen erscheinen (Clip gespeichert, läuft im Hintergrund …). Über Spielen nur im randlosen Fenstermodus sichtbar – bei exklusivem Vollbild hörst du nur den Sound." },
+            { "Primärfarbe", "Hauptfarbe: Knöpfe, Auswahl, Pegel. Das letzte Feld (+) öffnet eine freie Farbauswahl." },
+            { "Sekundärfarbe", "Zweite Farbe: Verläufe, Links und SCHNITT-Markierung. Das letzte Feld (+) öffnet eine freie Farbauswahl." },
             { "Schriftart", "Schrift der Oberfläche. Wird nach einem Neustart übernommen." },
             { "Klick-Lautstärke", "Lautstärke der Klick-Sounds in der Oberfläche – unabhängig von den Clip-Sounds." },
             { "Mini-Anzeige", "Ecke für die Mini-Anzeige. Am besten eine, in der dein Spiel nichts Wichtiges zeigt (Minimap, Munition …)." },
-            { "Klick-Sounds", "Kurze, leise Töne beim Navigieren und Klicken. Werden nie über einen Clip-Sound gelegt." },
-            { "Mini-Anzeige im Spiel", "Kleine Pille über dem Spiel, damit du siehst, dass Rewind läuft bzw. wie lange die Aufnahme schon geht. Klickt durch. Wie die Einblendungen nur im randlosen Fenstermodus sichtbar, nicht bei exklusivem Vollbild." },
-            { "Seitenleiste", "Öffnet die Schnell-Leiste am rechten Bildschirmrand: Status, Clip speichern, Aufnahme, Screenshot und die neuesten Clips – ohne das große Fenster. Standard Alt+Z." },
+            { "Klick-Sounds", "Kurze, leise Töne beim Navigieren, bei Umschaltern, Knöpfen und beim Öffnen/Schließen. Werden nie über einen Clip-Sound gelegt." },
+            { "Mini-Anzeige im Spiel", "Kleine Pille in der Ecke („REWIND“ bzw. „REC 12:34“) über dem Spiel, damit du siehst, dass Rewind läuft bzw. wie lange die Aufnahme schon geht. Klickt durch. Wie die Einblendungen nur im randlosen Fenstermodus sichtbar, nicht bei exklusivem Vollbild." },
+            { "Seitenleiste", "Öffnet die Schnell-Leiste am linken Bildschirmrand: Status, Clip speichern, Aufnahme, Screenshot und die neuesten Clips – ohne das große Fenster. Standard Alt+Z." },
             { "Klick aufs Tray-Symbol", "Was ein einfacher Klick aufs ReplayClip-Symbol unten rechts öffnet. Doppelklick öffnet immer das Hauptfenster." },
             { "Erneut starten", "Läuft ReplayClip schon im Hintergrund und du startest es nochmal (Startmenü, Windows-Suche, Verknüpfung): Seitenleiste oder Hauptfenster. Die Seitenleiste lädt die Bibliothek gar nicht erst – spart RAM." },
             { "Discord-App-ID", "Die Application ID einer Discord-App namens „ReplayClip“ (discord.com/developers → New Application). Der App-Name steht im Status oben, darunter „Clipt <Spiel> · mit ReplayClip“." },
@@ -335,25 +335,25 @@ namespace ReplayClip
             { "Quelle", "Was auf dieser Spur landet: ein Gerät (z.B. Mikrofon) oder nur bestimmte Apps (z.B. Discord, Spiel)." },
             { "Apps", "Nur der Ton dieser Programme kommt auf die Spur – so kannst du Discord und Spiel getrennt lauter/leiser machen." },
             { "Name", "Name der Spur – erscheint im Editor und in Schnittprogrammen." },
-            { "GitHub-Repo", "Woher Updates kommen. Normalerweise nicht ändern." },
-            { "Protokoll", "Log mit allem, was ReplayClip tut – hilfreich bei Fehlern." },
+            { "GitHub-Repo", "Woher Updates kommen (Releases dieses GitHub-Repos). ReplayClip lädt sie auf Wunsch selbst, tauscht die Programmdatei aus und startet neu. Normalerweise nicht ändern." },
+            { "Protokoll", "Log mit allem, was ReplayClip tut: Starts, Neustarts, FFmpeg-Fehler, gespeicherte Clips, Updates. Bei Problemen einfach mitschicken." },
             { "Diagnose", "Kopiert Systeminfos und die letzten Log-Zeilen – zum Weitergeben bei Problemen." },
             // Schalter (Anfang des Textes reicht)
             { "Mauszeiger aufnehmen", "Zeigt den Mauszeiger im Video. In Spielen meist aus, für Tutorials an." },
-            { "Rewind pausieren", "Hält Rewind an, ohne in den Aufnahme-Modus zu wechseln – kein FFmpeg, keine Last." },
+            { "Rewind pausieren", "Hält Rewind an, ohne in den Aufnahme-Modus zu wechseln – kein FFmpeg, keine Last. Geht auch über das Tray-Menü und die Seitenleiste." },
             { "Puffer nach dem Speichern leeren", "An: jeder Clip enthält nur die Zeit seit dem letzten Clip – keine doppelten Szenen. Aus: immer die vollen letzten Minuten." },
-            { "Rewind nur, wenn", "Rewind läuft nur, solange eines der Programme offen ist. Spart Strom, RAM und SSD, wenn du nicht spielst." },
+            { "Rewind nur, wenn", "Rewind läuft nur, solange eines der Programme offen ist – sonst ruht der Puffer (kein FFmpeg, keine Platten-/RAM-Last). Spart Strom, RAM und SSD, wenn du nicht spielst." },
             { "Screenshot auch in die Zwischenablage", "Danach direkt mit Strg+V in Discord & Co. einfügen." },
             { "Favoriten und Clips mit Tags nie", "Schützt markierte Clips vor dem automatischen Löschen durch das Speicherlimit." },
             { "Vorschau beim Überfahren", "Maus über einen Clip = kleine Vorschau; links/rechts bewegen spult durch den Clip." },
             { "Warnton", "Kurzer Fehlerton, wenn ein Clip nicht gespeichert werden konnte – damit du es im Spiel merkst." },
-            { "Kurze Einblendung", "Kleines Fenster über dem Spiel, wenn ein Clip gespeichert wurde. Klickt durch und stiehlt keinen Fokus." },
+            { "Kurze Einblendung", "Kleines Fenster über dem Spiel, wenn ein Clip gespeichert wurde. Klickt durch und stiehlt keinen Fokus. Nur im randlosen Fenstermodus sichtbar." },
             { "Zusätzlich Windows-Benachrichtigung", "Zeigt zusätzlich eine Windows-Benachrichtigung (landet auch im Info-Center)." },
-            { "Mit Windows starten", "ReplayClip startet beim Anmelden automatisch im Hintergrund." },
+            { "Mit Windows starten", "ReplayClip startet beim Anmelden automatisch, minimiert im Infobereich." },
             { "Beim Start nur im Infobereich", "Startet ohne Fenster – nur das Tray-Symbol unten rechts." },
-            { "Startanimation", "Kurze Animation, wenn du das Fenster zum ersten Mal öffnest." },
+            { "Startanimation", "Kurze Animation beim Öffnen des Fensters (auch beim erneuten Start über die Windows-Suche)." },
             { "Automatisch nach Updates suchen", "Fragt GitHub beim Start und alle 6 Stunden nach einer neuen Version und meldet sich dann." },
-            { "Rauschunterdrückung", "Filtert gleichmäßige Geräusche wie Lüfter oder Rauschen aus dieser Spur. Kaum CPU-Last." },
+            { "Rauschunterdrückung", "Filtert Tastatur, Lüfter und Rauschen aus dieser Spur – ideal fürs Mikrofon. Kaum CPU-Last." },
         };
 
         static string HintFor(string text, bool prefix)
@@ -455,6 +455,15 @@ namespace ReplayClip
 
         static Label Dim(string text, int maxW) { return Ui.Hint(text, Px(maxW)); }
 
+        /// <summary>Kurze graue Zeile – die ausführliche Erklärung kommt beim Drüberfahren (statt ganzer Textblöcke).</summary>
+        static Label More(string shortText, string details, int maxW = 600)
+        {
+            var l = Dim(shortText + "  …", maxW);
+            l.Cursor = Cursors.Help;
+            Tips.Set(l, details);
+            return l;
+        }
+
         // ======================= Seiten =======================
 
         Panel BuildRecordPage()
@@ -483,12 +492,11 @@ namespace ReplayClip
             var buf = Ui.Grid();
             numMinutes = new FxNumber { Minimum = 1, Maximum = 20, Width = Px(130) };
             Ui.Row(buf, "Pufferlänge", Ui.Flow(numMinutes, new Label { Text = "Minuten", AutoSize = true, Margin = new Padding(Px(8), Px(8), 0, 0), ForeColor = Theme.TextDim }));
-            var chkPause = new FxToggle { Text = "Rewind pausieren (sonst läuft der Puffer im Rewind-Modus immer)", Checked = settings.RewindPaused, MaximumSize = new Size(Px(560), 0) };
+            var chkPause = new FxToggle { Text = "Rewind pausieren", Checked = settings.RewindPaused, MaximumSize = new Size(Px(560), 0) };
             Ui.Row(buf, "", chkPause);
             chkPause.CheckedChanged += (s, e) => { settings.RewindPaused = chkPause.Checked; settings.Save(); };
             chkReset = new FxToggle { Text = "Puffer nach dem Speichern leeren", MaximumSize = new Size(Px(560), 0) };
             Ui.Row(buf, "", chkReset);
-            Ui.Row(buf, "", Dim("An: Wenn du mehrere Clips hintereinander speicherst, enthält jeder nur die Zeit seit dem letzten Clip – keine doppelten Szenen. Aus: Jeder Clip enthält immer die vollen letzten Minuten.", 560));
             cmbStore = Ui.Combo(Px(340));
             cmbStore.Items.Add("Automatisch (RAM, wenn genug frei)");
             cmbStore.Items.Add("Arbeitsspeicher – schont die SSD");
@@ -498,7 +506,7 @@ namespace ReplayClip
             Ui.Row(buf, null, lblEstimate);
             cmbStore.SelectedIndexChanged += (s, e) => { if (!loading) { settings.BufferStore = cmbStore.SelectedIndex; settings.Save(); UpdateEstimate(); MarkRestartNeeded(); } };
 
-            var chkAutoApps = new FxToggle { Text = "Rewind nur, wenn eines dieser Programme läuft (sonst ruht der Puffer – kein FFmpeg, keine Platten-/RAM-Last)", Checked = settings.AutoAppsOnly, MaximumSize = new Size(Px(560), 0) };
+            var chkAutoApps = new FxToggle { Text = "Rewind nur, wenn eines dieser Programme läuft", Checked = settings.AutoAppsOnly, MaximumSize = new Size(Px(560), 0) };
             Ui.Row(buf, "", chkAutoApps);
             var txtApps = new TextBox { Text = settings.AutoApps.Replace(";", "; ") };
             Ui.Row(buf, "Programme", Ui.Flow(Ui.Field(txtApps, Px(300), "z.B. discord; valorant", "play"), Ui.Button("add", "Programm wählen …", (s, e) =>
@@ -512,7 +520,6 @@ namespace ReplayClip
                         txtApps.Text = string.Join("; ", l.ToArray());
                     }
             })));
-            Ui.Row(buf, null, Dim("Startet automatisch, sobald eines läuft, und stoppt 30 s nachdem alle zu sind. Namen wie im Task-Manager (ohne .exe).", 560));
             chkAutoApps.CheckedChanged += (s, e) => { settings.AutoAppsOnly = chkAutoApps.Checked; settings.Save(); host.CheckAutoApps(); };
             txtApps.TextChanged += (s, e) =>
             {
@@ -570,7 +577,7 @@ namespace ReplayClip
                 settings.Save();
                 Gamepad.SetCombo(settings.ControllerCombo);
             };
-            Ui.Row(keys, null, Dim("Ins Feld klicken und die gewünschte Kombination drücken. Esc oder Entf (oder ✕) = kein Tastenkürzel.", 560));
+            Ui.Row(keys, null, Dim("Ins Feld klicken, Kombination drücken · Esc = keine Taste", 560));
             lblHotkeyWarn = new Label { AutoSize = true, ForeColor = Theme.Danger, MaximumSize = new Size(Px(560), 0), Tag = "keep" };
             Ui.Row(keys, null, lblHotkeyWarn);
 
@@ -593,7 +600,7 @@ namespace ReplayClip
                 Ui.Row(ed, act[1], Ui.Flow(Ui.Field(box, Px(200), null, "keyboard"),
                     Ui.IconButton("delete", "Keine Taste", (s2, e2) => box.ClearHotkey())));
             }
-            Ui.Row(ed, null, Dim("Fest: ← → = 1 s (Umschalt: 5 s), Komma/Punkt = 1 Bild, Pos1/Ende = Anfang/Ende der Auswahl, Mausrad = Zoom. Änderungen gelten ab dem nächsten Öffnen des Editors.", 600));
+            Ui.Row(ed, null, More("Weitere feste Tasten", "← → = 1 s (Umschalt: 5 s)\nKomma / Punkt = 1 Bild\nPos1 / Ende = Anfang / Ende der Auswahl\nMausrad = Zoom\n\nÄnderungen gelten ab dem nächsten Öffnen des Editors."));
 
             Stack(page, Ui.Group("Global (funktionieren auch im Spiel)", keys), Ui.Group("In der Bibliothek", lib), Ui.Group("Im Editor", ed));
             hkSave.Enter += (s, e) => host.UnregisterHotkeys();
@@ -677,9 +684,10 @@ namespace ReplayClip
             var free = new Label { AutoSize = true, ForeColor = Theme.TextDim, Margin = new Padding(Px(10), Px(8), 0, 0), Tag = "keep" };
             try { free.Text = "GB frei halten  ·  aktuell " + ClipBrowser.FmtSize(new DriveInfo(Path.GetPathRoot(Path.GetFullPath(settings.RecordDir))).AvailableFreeSpace) + " frei"; } catch { free.Text = "GB frei halten"; }
             Ui.Row(g, "Speicherplatz", Ui.Flow(num, free));
-            Ui.Row(g, null, Dim("Die Aufnahme stoppt automatisch, bevor die Platte voll ist (0 = aus). Pro Stunde braucht eine Aufnahme ca. " +
-                (settings.BitrateMbps * 3600 / 8 / 1000.0).ToString("0.0", CultureInfo.CurrentCulture) + " GB (bei " + settings.BitrateMbps + " Mbit/s, einstellbar unter Aufnahme).", 600));
-            Ui.Row(g, null, Dim("Bild, Ton und Encoder kommen aus „Aufnahme“ und „Audiospuren“. Während einer Aufnahme ist Rewind aus.\nSicher gegen Abstürze: Es wird laufend in eine MKV geschrieben und beim Stoppen in eine MP4 umgepackt. Bricht die Aufnahme ab (z.B. Auflösungswechsel), geht es automatisch als neuer Teil weiter.", 600));
+            Ui.Row(g, null, More("ca. " + (settings.BitrateMbps * 3600 / 8 / 1000.0).ToString("0.0", CultureInfo.CurrentCulture) + " GB pro Stunde",
+                "Die Aufnahme stoppt automatisch, bevor die Platte voll ist (0 = aus).\nPro Stunde braucht sie ca. " + (settings.BitrateMbps * 3600 / 8 / 1000.0).ToString("0.0", CultureInfo.CurrentCulture) +
+                " GB (bei " + settings.BitrateMbps + " Mbit/s, einstellbar unter Aufnahme).\n\nBild, Ton und Encoder kommen aus „Aufnahme“ und „Audiospuren“. Während einer Aufnahme ist Rewind aus.\n" +
+                "Absturzsicher: Es wird laufend in eine MKV geschrieben und beim Stoppen in eine MP4 umgepackt. Bricht die Aufnahme ab (z.B. Auflösungswechsel), geht es automatisch als neuer Teil weiter."));
             Stack(page, Ui.Group("Dauerhafte Aufnahme", g));
             return page;
         }
@@ -702,8 +710,7 @@ namespace ReplayClip
             var copy = new FxToggle { Text = "Screenshot auch in die Zwischenablage legen", Checked = settings.ShotCopy };
             copy.CheckedChanged += (s, e) => { settings.ShotCopy = copy.Checked; settings.Save(); };
             Ui.Row(g, "", copy);
-            Ui.Row(g, null, Dim("Den Auslöser-Sound wählst du unter „Sound & Hinweise“.", 600));
-            Ui.Row(g, null, Dim("Tastenkürzel unter „Tastenkürzel“ (Standard Alt+F12) – funktioniert in jedem Modus. Aufgenommen wird der Monitor aus „Aufnahme“. Doppelklick auf einen Screenshot öffnet den Bild-Editor (zuschneiden, Größe, Format).", 600));
+            Ui.Row(g, null, More("Tipps zu Screenshots", "Tastenkürzel unter „Tastenkürzel“ (Standard Alt+F12) – funktioniert in jedem Modus.\nAufgenommen wird der Monitor aus „Aufnahme“.\nDoppelklick auf einen Screenshot öffnet den Bild-Editor (zuschneiden, Größe, Format).\nDen Auslöser-Sound wählst du unter „Sound & Hinweise“."));
             Stack(page, Ui.Group("Screenshots", g));
             return page;
         }
@@ -734,7 +741,6 @@ namespace ReplayClip
             Ui.Row(g, "Speicherlimit", Ui.Flow(numLimit, lblLimit));
             var chkProtect = new FxToggle { Text = "Favoriten und Clips mit Tags nie automatisch löschen", Checked = settings.ClipLimitProtect };
             Ui.Row(g, "", chkProtect);
-            Ui.Row(g, null, Dim("Wird das Limit überschritten, löscht ReplayClip die ältesten Clips (endgültig, nicht Papierkorb), bis wieder genug Platz ist. Gilt nur für Rewind-Clips im Speicherort oben.", 600));
             numLimit.ValueChanged += (s, e) => { settings.ClipLimitGB = (int)numLimit.Value; settings.Save(); };
             chkProtect.CheckedChanged += (s, e) => { settings.ClipLimitProtect = chkProtect.Checked; settings.Save(); };
             string sizeRoot = settings.SaveDir;
@@ -764,15 +770,13 @@ namespace ReplayClip
             extraCol.Controls.Add(bAdd);
             extraCol.Controls.Add(bDel);
             Ui.Row(g, "Weitere Ordner", Ui.Flow(lst, extraCol));
-            Ui.Row(g, null, Dim("Für Fortgeschrittene: Diese Ordner (z.B. eine zweite Platte oder alte Clips) werden zusätzlich durchsucht und zusammen mit dem Speicherort als ein großer Pool angezeigt – Videos bei Clips/Aufnahmen, Bilder bei Screenshots.", 600));
-            var chkHover = new FxToggle { Text = "Vorschau beim Überfahren (Maus links/rechts bewegen = durch den Clip spulen)", Checked = settings.HoverPreview };
+            var chkHover = new FxToggle { Text = "Vorschau beim Überfahren", Checked = settings.HoverPreview };
             Ui.Row(g, "Vorschau", chkHover);
             chkHover.CheckedChanged += (s, e) => { settings.HoverPreview = chkHover.Checked; settings.Save(); host.LibraryChanged(); };
             var cmbDiscord = Ui.Combo(Px(300));
             foreach (var n in DiscordExport.LimitNames) cmbDiscord.Items.Add(n);
             cmbDiscord.SelectedIndex = Math.Max(0, Array.IndexOf(DiscordExport.Limits, settings.DiscordLimitMB));
             Ui.Row(g, "„Für Discord“", cmbDiscord);
-            Ui.Row(g, null, Dim("Rechnet den Clip so klein, dass er unter Discords Upload-Grenze passt, und legt ihn in die Zwischenablage (Strg+V in Discord).", 600));
             cmbDiscord.SelectedIndexChanged += (s, e) => { settings.DiscordLimitMB = DiscordExport.Limits[Math.Max(0, cmbDiscord.SelectedIndex)]; settings.Save(); };
 
             var exp = Ui.Grid();
@@ -781,7 +785,6 @@ namespace ReplayClip
             cmbAfterExport.Items.Add("Original behalten");
             cmbAfterExport.Items.Add("Original in den Papierkorb");
             Ui.Row(exp, "Nach dem Schneiden", cmbAfterExport);
-            Ui.Row(exp, null, Dim("Geschnittene Clips werden neben dem Original als „… (Schnitt).mp4“ gespeichert, übernehmen dessen Tags und sind in der Bibliothek als SCHNITT markiert.", 600));
             cmbAfterExport.SelectedIndexChanged += (s, e) => { if (!loading) { settings.AfterExport = cmbAfterExport.SelectedIndex; settings.Save(); } };
 
             Stack(page, Ui.Group("Speicherort", g), Ui.Group("Schnitte", exp));
@@ -802,7 +805,7 @@ namespace ReplayClip
             btns.Controls.Add(Ui.Button("up", "Nach oben", (s, e) => MoveQuick(-1)));
             btns.Controls.Add(Ui.Button("down", "Nach unten", (s, e) => MoveQuick(1)));
             Ui.Row(g, null, Ui.Flow(lstQuick, btns));
-            Ui.Row(g, null, Dim("Die ersten 9 Tags liegen in der Bibliothek auf den Tasten 1–9 und als Knöpfe im Detailbereich. Eigene Tags kannst du dort jederzeit zusätzlich frei eintippen.", 600));
+            Ui.Row(g, null, More("Die ersten 9 liegen auf den Tasten 1–9", "Die ersten 9 Tags liegen in der Bibliothek auf den Tasten 1–9 und als Knöpfe im Detailbereich. Eigene Tags kannst du dort jederzeit zusätzlich frei eintippen."));
             txtQuick.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { AddQuickTag(); e.SuppressKeyPress = true; } };
             Stack(page, Ui.Group("Schnell-Tags", g));
             return page;
@@ -853,7 +856,6 @@ namespace ReplayClip
             swSecondary = new SwatchPicker();
             Ui.Row(colors, "Primärfarbe", swAccent);
             Ui.Row(colors, "Sekundärfarbe", swSecondary);
-            Ui.Row(colors, null, Dim("Primärfarbe: Buttons, Auswahl, Pegel. Sekundärfarbe: Verläufe, Links und SCHNITT-Markierung. Das letzte Feld (+) öffnet eine freie Farbauswahl.", 600));
             Ui.Row(colors, null, Ui.Button("refresh", "Standardfarben", (s, e) =>
             {
                 swAccent.Value = Color.FromArgb(46, 204, 113);
@@ -951,20 +953,19 @@ namespace ReplayClip
             Ui.Row(snd, "Lautstärke", Ui.Flow(trkSoundVol, lblSoundVol));
             chkErrorSound = new FxToggle { Text = "Warnton, wenn das Speichern fehlschlägt" };
             Ui.Row(snd, "", chkErrorSound);
-            Ui.Row(snd, null, Dim("Eigene Datei: WAV, MP3, OGG … (die ersten 6 Sekunden werden verwendet).", 560));
+            Ui.Row(snd, null, Dim("Eigene Datei: WAV, MP3, OGG … (max. 6 s)", 560));
 
             var ov = Ui.Grid();
-            chkOverlay = new FxToggle { Text = "Kurze Einblendung über dem Spiel, wenn ein Clip gespeichert wurde" };
+            chkOverlay = new FxToggle { Text = "Kurze Einblendung über dem Spiel nach dem Speichern" };
             Ui.Row(ov, null, chkOverlay);
             cmbOverlayPos = Ui.Combo(Px(200));
             cmbOverlayPos.Items.AddRange(new object[] { "Oben rechts", "Oben links", "Unten rechts", "Unten links" });
             Ui.Row(ov, "Position", Ui.Flow(cmbOverlayPos, Ui.Button("sparkle", "Testen", (s, e) =>
                 OverlayToast.ShowMessage("Clip gespeichert", "So sieht die Einblendung aus  ·  5:00", Theme.Accent, Screen.FromControl(this).Bounds, settings.OverlayPos))));
-            Ui.Row(ov, null, Dim("Funktioniert über Spielen im Vollbild-Fenstermodus (randlos). Bei exklusivem Vollbild zeichnet Windows keine anderen Fenster darüber – dann hörst du nur den Sound.", 600));
             chkBalloon = new FxToggle { Text = "Zusätzlich Windows-Benachrichtigung anzeigen" };
             Ui.Row(ov, null, chkBalloon);
 
-            var chkUiSnd = new FxToggle { Text = "Klick-Sounds in der Oberfläche (Navigation, Umschalter, Knöpfe, Öffnen/Schließen)", Checked = settings.UiSounds, MaximumSize = new Size(Px(560), 0) };
+            var chkUiSnd = new FxToggle { Text = "Klick-Sounds in der Oberfläche", Checked = settings.UiSounds, MaximumSize = new Size(Px(560), 0) };
             Ui.Row(snd, "", chkUiSnd);
             var cmbUiVol = Ui.Combo(Px(200));
             cmbUiVol.Items.AddRange(new object[] { "Sehr leise", "Leise", "Mittel", "Laut" });
@@ -975,7 +976,7 @@ namespace ReplayClip
             chkUiSnd.CheckedChanged += (s, e) => { settings.UiSounds = chkUiSnd.Checked; settings.Save(); };
             cmbUiVol.SelectedIndexChanged += (s, e) => { settings.UiSoundVolume = uiVols[cmbUiVol.SelectedIndex]; settings.Save(); SoundFx.Ui("nav"); };
 
-            var chkPill = new FxToggle { Text = "Mini-Anzeige im Spiel: kleine Pille in der Ecke zeigt „REWIND“ bzw. „REC 12:34“", Checked = settings.StatusPill, MaximumSize = new Size(Px(560), 0) };
+            var chkPill = new FxToggle { Text = "Mini-Anzeige im Spiel", Checked = settings.StatusPill, MaximumSize = new Size(Px(560), 0) };
             Ui.Row(ov, null, chkPill);
             var cmbPill = Ui.Combo(Px(200));
             cmbPill.Items.AddRange(new object[] { "Oben rechts", "Oben links", "Unten rechts", "Unten links" });
@@ -1075,7 +1076,6 @@ namespace ReplayClip
             var paths = Ui.Grid();
             txtBufferDir = new TextBox { ReadOnly = true };
             Ui.Row(paths, "Puffer-Ordner", Ui.Flow(Ui.Field(txtBufferDir, Px(400), null, "storage"), Ui.Button("Ändern …", (s, e) => PickFolder(txtBufferDir, false))));
-            Ui.Row(paths, null, Dim("Tipp: Puffer-Ordner auf eine SSD legen. Er wird beim Stoppen automatisch geleert.", 600));
 
             var ffg = Ui.Grid();
             txtFfmpeg = new TextBox { ReadOnly = true };
@@ -1093,8 +1093,7 @@ namespace ReplayClip
         {
             var page = ScrollPage();
             var beh = Ui.Grid();
-            chkAutostart = new FxToggle { Text = "Mit Windows starten (minimiert im Infobereich)" };
-            chkAutoBuffer = new FxToggle { Text = "Replay-Buffer beim Programmstart automatisch aktivieren" };
+            chkAutostart = new FxToggle { Text = "Mit Windows starten" };
             chkMinimized = new FxToggle { Text = "Beim Start nur im Infobereich (Tray) starten" };
             foreach (var c in new[] { chkAutostart, chkMinimized }) Ui.Row(beh, null, c);
             var cmbClose = Ui.Combo(Px(340));
@@ -1116,18 +1115,17 @@ namespace ReplayClip
             cmbRel.SelectedIndex = settings.RelaunchOpens;
             cmbRel.SelectedIndexChanged += (s, e) => { settings.RelaunchOpens = cmbRel.SelectedIndex; settings.Save(); };
             Ui.Row(beh, "Erneut starten", cmbRel);
-            var chkDisc = new FxToggle { Text = "Discord-Status anzeigen („Clipt Minecraft · mit ReplayClip“)", Checked = settings.DiscordPresence, MaximumSize = new Size(Px(560), 0) };
+            var chkDisc = new FxToggle { Text = "Discord-Status anzeigen", Checked = settings.DiscordPresence, MaximumSize = new Size(Px(560), 0) };
             chkDisc.CheckedChanged += (s, e) => { settings.DiscordPresence = chkDisc.Checked; settings.Save(); };
             Ui.Row(beh, null, chkDisc);
             var txtDisc = new TextBox { Text = settings.DiscordAppId };
             txtDisc.TextChanged += (s, e) => { settings.DiscordAppId = txtDisc.Text.Trim(); settings.Save(); };
             Ui.Row(beh, "Discord-App-ID", Ui.Field(txtDisc, Px(300), Settings.DefaultDiscordAppId.Length > 0 ? "leer = eingebaute ReplayClip-App" : "Application ID aus dem Discord Developer Portal", "game"));
-            var chkSplash = new FxToggle { Text = "Startanimation beim ersten Öffnen des Fensters", Checked = settings.StartAnimation };
+            var chkSplash = new FxToggle { Text = "Startanimation", Checked = settings.StartAnimation };
             chkSplash.CheckedChanged += (s, e) => { settings.StartAnimation = chkSplash.Checked; settings.Save(); };
             Ui.Row(beh, null, chkSplash);
             Stack(page, Ui.Group("Verhalten", beh));
             chkAutostart.CheckedChanged += (s, e) => { if (!loading) SetAutostart(chkAutostart.Checked); };
-            chkAutoBuffer.CheckedChanged += (s, e) => { if (!loading) { settings.StartBufferOnLaunch = chkAutoBuffer.Checked; settings.Save(); } };
             chkMinimized.CheckedChanged += (s, e) => { if (!loading) { settings.StartMinimized = chkMinimized.Checked; settings.Save(); } };
             return page;
         }
@@ -1187,11 +1185,10 @@ namespace ReplayClip
             updCard.Visible = false;
 
             var opt = Ui.Grid();
-            chkUpdate = new FxToggle { Text = "Automatisch nach Updates suchen (beim Start und alle 6 Stunden) und Bescheid geben" };
+            chkUpdate = new FxToggle { Text = "Automatisch nach Updates suchen" };
             Ui.Row(opt, null, chkUpdate);
             txtRepo = new TextBox();
             Ui.Row(opt, "GitHub-Repo", Ui.Field(txtRepo, Px(320), "Besitzer/ReplayClip", "open"));
-            Ui.Row(opt, null, Dim("Neue Versionen kommen als Release aus diesem GitHub-Repository. ReplayClip lädt sie auf Wunsch selbst herunter, tauscht die Programmdatei aus und startet neu.", 600));
 
             Stack(page, Ui.Group("Version", st), updCard, Ui.Group("Einstellungen", opt));
             chkUpdate.CheckedChanged += (s, e) => { if (!loading) { settings.UpdateCheck = chkUpdate.Checked; settings.Save(); } };
@@ -1250,14 +1247,13 @@ namespace ReplayClip
             var g = Ui.Grid();
             var ver = new Label { Text = "ReplayClip " + Program.Version, AutoSize = true, Font = Theme.Semi(16f), ForeColor = Theme.Accent, Tag = "keep" };
             Ui.Row(g, null, ver);
-            Ui.Row(g, null, Dim("Replay-Buffer mit Grafikkarten-Encoder (NVIDIA, AMD, Intel), getrennten Tonspuren, Bibliothek mit Tags und Schnitt-Editor.\nDie Versionsnummer steht auch in der Titelleiste und oben neben dem Namen – so siehst du, dass die richtige Datei läuft.", 600));
+            Ui.Row(g, null, Dim("Replay-Buffer mit Grafikkarten-Encoder, getrennten Tonspuren, Bibliothek und Schnitt-Editor.", 600));
             Ui.Row(g, "Programmdatei", new Label { Text = Application.ExecutablePath, AutoSize = true, MaximumSize = new Size(Px(560), 0) });
             Ui.Row(g, "Einstellungen", Ui.Flow(new Label { Text = Settings.AppDataDir, AutoSize = true, Margin = new Padding(0, Px(8), Px(8), 0) },
                 Ui.IconButton("open", "Ordner öffnen", (s, e) => Shell.OpenFolder(Settings.AppDataDir))));
             Ui.Row(g, "Diagnose", Ui.Button("copy", "Diagnose in Zwischenablage kopieren", (s, e) => CopyDiagnostics()));
             Ui.Row(g, "Protokoll", Ui.Flow(Ui.Button("open", "Log öffnen", (s, e) => { Log.Flush(); if (File.Exists(Log.FilePath)) Shell.OpenFile(Log.FilePath); }),
                 Ui.Button("open", "Log-Ordner", (s, e) => { Directory.CreateDirectory(Log.Dir); Shell.OpenFolder(Log.Dir); })));
-            Ui.Row(g, null, Dim("Hier steht alles, was ReplayClip tut: Starts, Neustarts, Fehler von FFmpeg, gespeicherte Clips, Updates. Bei Problemen einfach das Log mitschicken.", 560));
             Ui.Row(g, "Einführung", Ui.Button("info", "Kurzanleitung nochmal zeigen", (s, e) => host.ShowIntro()));
             Ui.Row(g, "GitHub", Ui.Button("open", "Projektseite öffnen", (s, e) =>
             {
@@ -1323,7 +1319,6 @@ namespace ReplayClip
             txtBufferDir.Text = settings.BufferDir;
             UpdateFfmpegState();
             chkAutostart.Checked = GetAutostart();
-            chkAutoBuffer.Checked = settings.StartBufferOnLaunch;
             chkMinimized.Checked = settings.StartMinimized;
             chkUpdate.Checked = settings.UpdateCheck;
             txtRepo.Text = settings.UpdateRepo;
@@ -1452,10 +1447,10 @@ namespace ReplayClip
             trkVolume = new FxSlider { Minimum = 0, Maximum = 500, Width = Px(260), SmallChange = 5, LargeChange = 25, DefaultValue = 100 };
             lblVolume = new Label { AutoSize = true, Margin = new Padding(Px(8), Px(6), 0, 0), Tag = "keep", ForeColor = Theme.Text };
             Ui.Row(ed, "Lautstärke", Ui.Flow(trkVolume, lblVolume));
-            chkDenoise = new FxToggle { Text = "Rauschunterdrückung (filtert Tastatur, Lüfter, Rauschen – ideal fürs Mikrofon)" };
+            chkDenoise = new FxToggle { Text = "Rauschunterdrückung" };
             Ui.Row(ed, "", chkDenoise);
 
-            Ui.Row(ed, null, Dim("•  Bestimmte Apps: nur der Ton dieser Programme (inkl. Unterprozesse), z.B. Discord.\n" +
+            Ui.Row(ed, null, More("Was bedeuten die Quellen?", "•  Bestimmte Apps: nur der Ton dieser Programme (inkl. Unterprozesse), z.B. Discord.\n" +
                        "•  Restlicher PC-Sound: alles, was keiner App-Spur zugeordnet ist (Spiele, Browser, Systemklänge …).\n" +
                        "•  Gesamter PC-Sound: wirklich alles, unabhängig von anderen Spuren.\n" +
                        "•  Mix aller Spuren: Summe der anderen Spuren – als Spur 1 anlegen, damit normale Player alles abspielen.\n" +

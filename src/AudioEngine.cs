@@ -75,7 +75,7 @@ namespace ReplayClip
         readonly Dictionary<string, Active> active = new Dictionary<string, Active>();
         readonly Dictionary<string, DateTime> retryAfter = new Dictionary<string, DateTime>();
         readonly Dictionary<string, Failure> failures = new Dictionary<string, Failure>();
-        readonly int ownPid = Process.GetCurrentProcess().Id;
+        readonly int ownPid = Native.SelfPid;
         readonly bool withPipes;
         Thread mixer, watcher;
         volatile bool stop;

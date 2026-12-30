@@ -102,7 +102,6 @@ namespace ReplayClip
         {
             if (loop || !IsHandleCreated) return;
             loop = true;
-            int frame = 0;
             double lastPaint = 0;
             Anim.Run(() =>
             {
@@ -133,7 +132,8 @@ namespace ReplayClip
                 // Nur der kurze Speicher-Effekt läuft mit voller Bildrate.
                 double now = Anim.Now;
                 bool fast = now - savePulse < 1.2 || state == RecState.Starting || state == RecState.Saving;
-                double minGap = !Anim.Enabled ? 0.2 : fast ? 0 : 1 / 60.0;
+                // Nur Blinken/Puls (Pegel still): 30 Bilder/s reichen – lässt der Bibliothek mehr Luft zum flüssigen Scrollen.
+                double minGap = !Anim.Enabled ? 0.2 : fast ? 0 : moving ? 1 / 60.0 : 1 / 30.0;
                 if (now - lastPaint >= minGap - 0.002)
                 {
                     lastPaint = now;
@@ -148,7 +148,6 @@ namespace ReplayClip
                         if (rf > 0.01f && Anim.Enabled) Invalidate(lineArea);
                     }
                 }
-                frame++;
                 if (!live) { loop = false; if (geomKnown) { Invalidate(meterArea); Invalidate(statusArea); Invalidate(logoArea); } else Invalidate(); }
                 return live;
             });

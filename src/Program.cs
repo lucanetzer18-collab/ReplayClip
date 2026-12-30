@@ -5,17 +5,17 @@ using System.Threading;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("ReplayClip")]
-[assembly: AssemblyDescription("Replay-Buffer mit NVENC und getrennten Tonspuren")]
+[assembly: AssemblyDescription("Replay-Buffer mit Grafikkarten-Encoder und getrennten Tonspuren")]
 [assembly: AssemblyProduct("ReplayClip")]
-[assembly: AssemblyVersion("27.1.0.0")]
-[assembly: AssemblyFileVersion("27.1.0.0")]
+[assembly: AssemblyVersion("27.1.1.0")]
+[assembly: AssemblyFileVersion("27.1.1.0")]
 [assembly: ComVisible(false)]
 
 namespace ReplayClip
 {
     static class Program
     {
-        /// <summary>Anzeige-Version, z.B. "1.3".</summary>
+        /// <summary>Anzeige-Version im Schema Jahr.Monat.Nummer, z.B. "27.1.1".</summary>
         public static string Version
         {
             get
@@ -29,7 +29,7 @@ namespace ReplayClip
 
         public static string FormatVersion(Version v)
         {
-            return v.Major + "." + v.Minor + (v.Build > 0 ? "." + v.Build : "");
+            return v.Major + "." + v.Minor + "." + Math.Max(0, v.Build);
         }
 
         /// <summary>Gerade per Update neu gestartet?</summary>

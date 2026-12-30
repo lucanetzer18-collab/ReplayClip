@@ -80,6 +80,10 @@ namespace ReplayClip
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool Process32FirstW(IntPtr snap, ref PROCESSENTRY32W pe);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool Process32NextW(IntPtr snap, ref PROCESSENTRY32W pe);
 
+        /// <summary>Eigene Prozess-ID (einmal ermittelt – GetCurrentProcess() legt jedes Mal ein neues Objekt an).</summary>
+        public static readonly int SelfPid = GetSelfPid();
+        static int GetSelfPid() { using (var p = Process.GetCurrentProcess()) return p.Id; }
+
         public static string ExeKey(string name)
         {
             if (string.IsNullOrEmpty(name)) return "";
@@ -171,7 +175,6 @@ namespace ReplayClip
             finally { CloseHandle(h); }
         }
 
-        /// <summary>Anzeigename der App im Vordergrund – bestimmt den Unterordner (wie bei NVIDIA).</summary>
         [StructLayout(LayoutKind.Sequential)] struct WRECT { public int L, T, R, B; }
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out WRECT r);
 
@@ -191,7 +194,7 @@ namespace ReplayClip
                 IntPtr hwnd = GetForegroundWindow();
                 if (hwnd == IntPtr.Zero) return null;
                 uint pid; GetWindowThreadProcessId(hwnd, out pid);
-                if (pid == 0 || pid == (uint)Process.GetCurrentProcess().Id) return null;
+                if (pid == 0 || pid == (uint)SelfPid) return null;
                 string path = GetProcessPath((int)pid);
                 if (path == null) return null;
                 string exe = ExeKey(Path.GetFileName(path));
@@ -209,6 +212,7 @@ namespace ReplayClip
             catch { return null; }
         }
 
+        /// <summary>Anzeigename der App im Vordergrund – bestimmt den Unterordner (wie bei NVIDIA).</summary>
         public static string ForegroundAppName()
         {
             try
@@ -217,7 +221,7 @@ namespace ReplayClip
                 if (hwnd == IntPtr.Zero) return "Desktop";
                 uint pid;
                 GetWindowThreadProcessId(hwnd, out pid);
-                if (pid == 0 || pid == (uint)Process.GetCurrentProcess().Id) return "Desktop";
+                if (pid == 0 || pid == (uint)SelfPid) return "Desktop";
                 string path = GetProcessPath((int)pid);
                 if (path != null)
                 {

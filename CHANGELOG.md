@@ -3,11 +3,31 @@
 Neue Einträge immer oben einfügen. Der Abschnitt mit der passenden Versionsnummer wird beim Release
 automatisch als Beschreibung übernommen und in der App beim Update angezeigt.
 
+## 27.1.1
+- **Seitenleiste jetzt links** (wie bei NVIDIA) und **ohne Ruckeln**: Das Fenster selbst bewegt sich nicht mehr – eingeschoben wird nur ein Bild davon. Dadurch blitzt beim Öffnen nichts mehr auf dem Zweitmonitor auf, und die „Geister“-Bilder beim Ein-/Ausblenden sind weg (Windows' eigene Fenster-Animation ist für Seitenleiste, Startanimation, Einblendung und Mini-Anzeige aus).
+- **Bibliothek scrollt flüssiger**:
+  - Vorschaubilder werden im Hintergrund geladen statt beim Zeichnen – vorher hat jedes neu ins Bild gescrollte Vorschaubild (bei Screenshots sogar das ganze Bild) kurz alles angehalten.
+  - Ruhige Kacheln werden einmal fertig gezeichnet und beim Scrollen nur noch kopiert; Vorschaubilder knapp außerhalb des Sichtbereichs werden vorgeladen.
+  - Touchpads und Free-Spin-Mausräder scrollen jetzt anteilig statt in großen Sprüngen.
+  - Während des Scrollens leuchtet keine Kachel mehr auf, die längst weggescrollt ist.
+- **Einstellungen aufgeräumt**: Lange Erklärtexte sind in die Hinweise beim Drüberfahren gewandert, Schalter haben kurze Namen. Wo es noch etwas zu wissen gibt, steht eine kurze graue Zeile mit „…“ – Maus drüber zeigt die Details.
+- **Fehler behoben**:
+  - „Für Discord“ mischte bei den Standard-Spuren alle Spuren zusammen – Discord, Spotify und Spiel waren dann doppelt und zu laut drin. Jetzt: Gesamt + Mikrofon (oder die Mix-Spur).
+  - Umbenennen eines Screenshots machte daraus eine .mp4-Datei.
+  - Ein gesperrter Unterordner (z.B. „System Volume Information“, wenn der Speicherort ein ganzes Laufwerk ist) ließ die ganze Bibliothek leer erscheinen.
+  - Schlug der Grafikkarten-Test einmal fehl (z.B. direkt nach dem Aufwachen aus dem Standby), blieb ReplayClip bis zum Neustart auf dem Prozessor-Encoder. Jetzt wird nach einer Minute neu geprüft.
+  - Sortierung „Spiel/App“ wurde beim nächsten Start auf „Dauer“ zurückgesetzt.
+  - Einstellungen werden atomar gespeichert (bei einem Absturz genau beim Speichern gingen sie sonst verloren).
+  - Update: Eine noch gesperrte alte Programmdatei verhindert das Update nicht mehr.
+  - Kleinere Speicherlecks (Vorschaubilder in Hinweisen, Kontextmenüs, Prozess-Objekte) beseitigt.
+- **Weniger Last im Hintergrund**: Kopfzeile wird bei geschlossenem Fenster nicht mehr aktualisiert, der feine Windows-Timer läuft nur noch während Animationen, die Kopfzeile zeichnet ohne Bewegung nur noch 30 statt 60 Bilder/s.
+- Aufgeräumt: ungenutzter Code und eine wirkungslose Einstellung entfernt, Versionsanzeige immer dreistellig (27.1.1), Beschreibungen und Liesmich auf den aktuellen Stand gebracht.
+
 ## 27.1.0
 - **Discord-Status** wie bei Medal: bei deinem Discord-Profil steht z.B. **„Clipt Minecraft · mit ReplayClip“** (mit Logo, Laufzeit und Knopf „ReplayClip holen“), bei Dauer-Aufnahme „Nimmt Minecraft auf“. Erkennt Spiele im Vollbild/randlos sowie die Programme aus „Rewind nur, wenn …“; Browser, Launcher & Co. werden ignoriert. An/aus unter Allgemein. Braucht eine Discord-App-ID (Allgemein › Discord-App-ID).
 - **RAM im Hintergrund**: Läuft ReplayClip nur im Tray, wird jetzt von selbst aufgeräumt (kurz nach dem Start und regelmäßig) – vorher erst nach einmal Öffnen und Schließen. Liegt der Rewind-Puffer im RAM, bleibt er bewusst im Arbeitsspeicher (vorher wurde er beim „Aufräumen“ in die Auslagerungsdatei geschoben – also doch auf die SSD geschrieben).
 - Enthält alles aus 26.12.5:
-- **Neue Seitenleiste** (wie früher das NVIDIA-Overlay): **Alt+Z** schiebt am rechten Bildschirmrand eine schlanke Leiste rein – Status (Rewind/Puffer/RAM), große Knöpfe für **Clip speichern**, **Aufnahme** und **Screenshot**, Rewind pausieren, und die **8 neuesten Clips** mit Vorschaubild (Klick = öffnen/schneiden, Rechtsklick = abspielen/im Explorer). Schließt bei Klick daneben oder Esc. Tastenkürzel änderbar unter Tastenkürzel › Seitenleiste.
+- **Neue Seitenleiste** (wie früher das NVIDIA-Overlay): **Alt+Z** schiebt am Bildschirmrand eine schlanke Leiste rein – Status (Rewind/Puffer/RAM), große Knöpfe für **Clip speichern**, **Aufnahme** und **Screenshot**, Rewind pausieren, und die **8 neuesten Clips** mit Vorschaubild (Klick = öffnen/schneiden, Rechtsklick = abspielen/im Explorer). Schließt bei Klick daneben oder Esc. Tastenkürzel änderbar unter Tastenkürzel › Seitenleiste.
 - **Spart RAM**: Ein Klick aufs Tray-Symbol und ein erneuter Start über Startmenü/Windows-Suche öffnen jetzt die Seitenleiste statt des großen Fensters (einstellbar unter Allgemein). Startet ReplayClip im Hintergrund, wird die Bibliothek erst geladen, wenn du das Hauptfenster wirklich öffnest. Doppelklick aufs Tray-Symbol öffnet weiterhin das Hauptfenster.
 - **Startanimation flüssig**: läuft jetzt in einem eigenen Fenster und eigenem Thread mit Bildschirm-Takt – sie ruckelt nicht mehr, während das Hauptfenster nebenbei lädt, und blendet weich aus statt das ganze Fenster nach oben zu schieben.
 
