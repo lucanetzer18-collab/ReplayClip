@@ -111,6 +111,10 @@ namespace ReplayClip
         public bool ClipLimitProtect = true;   // Favoriten und Clips mit Tags nie automatisch löschen                // Bibliothek zeigt: 0 = Clips, 1 = Aufnahmen, 2 = Screenshots
         public bool OnboardingDone = false;    // Kurzanleitung beim ersten Start gezeigt
         public bool RewindPaused = false;      // Rewind-Puffer pausiert (Einstellungen)
+        public uint QuickHotkeyMods = Native.MOD_ALT;   // Seitenleiste
+        public int QuickHotkeyKey = 0x5A;                // Z (wie früher das NVIDIA-Overlay)
+        public int TrayClickOpens = 0;         // Klick aufs Tray-Symbol: 0 = Seitenleiste, 1 = Hauptfenster
+        public int RelaunchOpens = 0;          // erneuter Start (Startmenü/Suche), wenn schon im Hintergrund: 0 = Seitenleiste, 1 = Hauptfenster
         public bool UiSounds = true;           // dezente Klick-/Navigations-Sounds in der Oberfläche
         public int UiSoundVolume = 40;
         public bool StatusPill = false;        // kleine Anzeige im Spiel: Rewind/Aufnahme läuft
@@ -302,6 +306,10 @@ namespace ReplayClip
             w("BufferStore", BufferStore);
             w("CloseNotice", CloseNotice);
             w("UiSounds", UiSounds);
+            w("QuickHotkeyMods", QuickHotkeyMods);
+            w("QuickHotkeyKey", QuickHotkeyKey);
+            w("TrayClickOpens", TrayClickOpens);
+            w("RelaunchOpens", RelaunchOpens);
             w("UiSoundVolume", UiSoundVolume);
             w("StatusPill", StatusPill);
             w("StatusPillPos", StatusPillPos);
@@ -491,6 +499,10 @@ namespace ReplayClip
             s.BufferStore = Math.Max(0, Math.Min(2, GetInt(d, "BufferStore", 0)));
             s.CloseNotice = Math.Max(0, Math.Min(2, GetInt(d, "CloseNotice", 0)));
             s.UiSounds = GetBool(d, "UiSounds", true);
+            s.QuickHotkeyMods = (uint)GetInt(d, "QuickHotkeyMods", (int)s.QuickHotkeyMods);
+            s.QuickHotkeyKey = GetInt(d, "QuickHotkeyKey", s.QuickHotkeyKey);
+            s.TrayClickOpens = Math.Max(0, Math.Min(1, GetInt(d, "TrayClickOpens", 0)));
+            s.RelaunchOpens = Math.Max(0, Math.Min(1, GetInt(d, "RelaunchOpens", 0)));
             s.UiSoundVolume = Math.Max(0, Math.Min(100, GetInt(d, "UiSoundVolume", 40)));
             s.StatusPill = GetBool(d, "StatusPill", false);
             s.StatusPillPos = Math.Max(0, Math.Min(3, GetInt(d, "StatusPillPos", 1)));

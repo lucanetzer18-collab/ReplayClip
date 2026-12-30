@@ -11,9 +11,9 @@ using System.Windows.Forms;
 namespace ReplayClip
 {
     /// <summary>Hauptfenster = Clip-Bibliothek. Status/Buffer-Steuerung oben, Einstellungen als eigenes Fenster.</summary>
-    public sealed class MainForm : Form, ISettingsHost
+    public sealed class MainForm : Form, ISettingsHost, IQuickHost
     {
-        const int HK_SAVE = 1, HK_TOGGLE = 2, HK_SHOT = 3;   // HK_TOGGLE = Aufnahme starten/stoppen
+        const int HK_SAVE = 1, HK_TOGGLE = 2, HK_SHOT = 3, HK_QUICK = 4;   // HK_TOGGLE = Aufnahme starten/stoppen
         ModeSwitch modeSwitch;
         FxButton btnShot;
         public static readonly int WM_SHOWME = SafeRegisterMessage("ReplayClip_ShowWindow_v1");
@@ -177,7 +177,7 @@ namespace ReplayClip
         public void UnregisterHotkeys()
         {
             if (!IsHandleCreated) return;
-            try { Native.UnregisterHotKey(Handle, HK_SAVE); Native.UnregisterHotKey(Handle, HK_TOGGLE); Native.UnregisterHotKey(Handle, HK_SHOT); } catch { }
+            try { Native.UnregisterHotKey(Handle, HK_SAVE); Native.UnregisterHotKey(Handle, HK_TOGGLE); Native.UnregisterHotKey(Handle, HK_SHOT); Native.UnregisterHotKey(Handle, HK_QUICK); } catch { }
         }
 
         public void RestartNeeded()
@@ -517,6 +517,7 @@ namespace ReplayClip
         /// auf der Platte etwas geändert hat – kein Flackern, keine Einflug-Animation, keine Arbeit.</summary>
         void Rescan(bool onlyIfChanged)
         {
+            if (libraryPending && !Visible) return;   // Fenster noch nie offen: nichts laden
             if (scanning) { if (!onlyIfChanged) rescanAgain = true; return; }
             scanning = true;
             var roots = new List<string> { LibraryRoot() };
@@ -1363,7 +1364,9 @@ namespace ReplayClip
                 try { foreach (var f in Directory.GetFiles(DiscordExport.OutDir)) if (File.GetLastWriteTime(f) < DateTime.Now.AddDays(-2)) File.Delete(f); } catch { }
             });
             Gamepad.SetCombo(settings.ControllerCombo);
-            Rescan();
+            // Im Hintergrund gestartet: Bibliothek erst laden, wenn das Fenster wirklich aufgeht (spart RAM und Startzeit)
+            if (startHidden && !allowVisible) { libraryPending = true; Log.Info("Start im Hintergrund – Bibliothek wird erst beim Öffnen geladen."); }
+            else Rescan();
             Updater.CleanupOld();
             EnforceClipLimit();
             if (!settings.OnboardingDone && !startHidden) BeginInvoke(new Action(ShowIntro));
@@ -1384,7 +1387,9 @@ namespace ReplayClip
 
         void ShowFromTray()
         {
+            if (quick != null && quick.Visible) quick.HideNow();
             allowVisible = true;
+            if (libraryPending) { libraryPending = false; BeginInvoke(new Action(() => Rescan())); }
             Show();
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
             Activate();
@@ -1399,11 +1404,14 @@ namespace ReplayClip
                 if (id == HK_SAVE) recorder.SaveClip();
                 else if (id == HK_TOGGLE) ToggleRecording();
                 else if (id == HK_SHOT) TakeScreenshot();
+                else if (id == HK_QUICK) ToggleQuickBar();
                 return;
             }
             if (m.Msg == WM_SHOWME && WM_SHOWME != 0)
             {
                 // ReplayClip wurde erneut gestartet (Windows-Suche, Startmenü, Verknüpfung) -> Fenster zeigen + Startanimation
+                Log.Info("Erneuter Start – öffne " + (settings.RelaunchOpens == 0 && !Visible ? "Seitenleiste" : "Hauptfenster"));
+                if (settings.RelaunchOpens == 0 && !Visible) { ShowQuickBar(); return; }
                 bool again = shownOnce;
                 ShowFromTray();
                 if (again && settings.StartAnimation) StartSplash.Play(this);
@@ -1490,7 +1498,11 @@ namespace ReplayClip
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Beenden", null, (s, e) => ExitApp());
             tray = new NotifyIcon { Icon = iconOff, Text = "ReplayClip " + Program.Version, ContextMenuStrip = menu, Visible = true };
-            tray.DoubleClick += (s, e) => ShowFromTray();
+            // Einfacher Klick: Seitenleiste (oder Hauptfenster, je nach Einstellung); Doppelklick: Hauptfenster
+            var clickTimer = new System.Windows.Forms.Timer { Interval = Math.Max(200, SystemInformation.DoubleClickTime) };
+            clickTimer.Tick += (s, e) => { clickTimer.Stop(); if (settings.TrayClickOpens == 0) ToggleQuickBar(); else ShowFromTray(); };
+            tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) { clickTimer.Stop(); clickTimer.Start(); } };
+            tray.DoubleClick += (s, e) => { clickTimer.Stop(); ShowFromTray(); };
             tray.BalloonTipClicked += (s, e) =>
             {
                 ShowFromTray();
@@ -1514,6 +1526,8 @@ namespace ReplayClip
                 warn.Add(HotkeyBox.Format(settings.ShotHotkeyMods, settings.ShotHotkeyKey));
             if (settings.ToggleHotkeyKey != 0 && !Native.RegisterHotKey(Handle, HK_TOGGLE, settings.ToggleHotkeyMods | Native.MOD_NOREPEAT, (uint)settings.ToggleHotkeyKey))
                 warn.Add(HotkeyBox.Format(settings.ToggleHotkeyMods, settings.ToggleHotkeyKey));
+            if (settings.QuickHotkeyKey != 0 && !Native.RegisterHotKey(Handle, HK_QUICK, settings.QuickHotkeyMods | Native.MOD_NOREPEAT, (uint)settings.QuickHotkeyKey))
+                warn.Add(HotkeyBox.Format(settings.QuickHotkeyMods, settings.QuickHotkeyKey) + " (Seitenleiste)");
             hotkeyWarning = warn.Count > 0
                 ? "Bereits von einem anderen Programm belegt: " + string.Join(", ", warn.ToArray()) + " (z.B. NVIDIA App – dort Instant Replay/Overlay deaktivieren oder hier eine andere Taste wählen)."
                 : "";
@@ -1774,6 +1788,34 @@ namespace ReplayClip
         {
             return b >= 1L << 30 ? (b / 1073741824.0).ToString("0.0", CultureInfo.CurrentCulture) + " GB" : (b >> 20) + " MB";
         }
+
+        // ---------------- Seitenleiste (Schnellzugriff) ----------------
+
+        QuickBar quick;
+        bool libraryPending;
+
+        void ShowQuickBar()
+        {
+            if (quick == null || quick.IsDisposed) quick = new QuickBar(this);
+            if (!quick.IsOpen) quick.SlideIn(); else quick.Activate();
+        }
+
+        void ToggleQuickBar()
+        {
+            if (quick != null && quick.IsOpen) quick.SlideOut(); else ShowQuickBar();
+        }
+
+        Settings IQuickHost.QSettings { get { return settings; } }
+        bool IQuickHost.QRewindPaused { get { return settings.RewindPaused; } }
+        bool IQuickHost.QStarting { get { return starting; } }
+        void IQuickHost.QSaveClip() { if (recorder.IsActive) recorder.SaveClip(); }
+        void IQuickHost.QToggleRecording() { ToggleRecording(); }
+        void IQuickHost.QScreenshot() { TakeScreenshot(); }
+        void IQuickHost.QToggleRewind() { settings.RewindPaused = !settings.RewindPaused; settings.Save(); EnsureModeState(); UpdateStatus(); }
+        void IQuickHost.QOpenMain() { ShowFromTray(); }
+        void IQuickHost.QOpenSettings() { ShowFromTray(); OpenSettings(null); }
+        void IQuickHost.QOpenClip(string path) { ShowFromTray(); OpenEditor(path); }
+        List<string> IQuickHost.QRoots() { return AllLibraryRoots(); }
 
         /// <summary>Mini-Anzeige im Spiel aktualisieren (alle 0,5 s).</summary>
         void UpdateStatusPill()
@@ -2210,6 +2252,7 @@ namespace ReplayClip
         void OnClipSaved(string file)
         {
             lastClip = file;
+            if (quick != null) quick.ClipAdded();
             EnforceClipLimit();
             statusMsg = "";
             string game = Path.GetFileName(Path.GetDirectoryName(file));

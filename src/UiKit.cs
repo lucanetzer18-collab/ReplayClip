@@ -5,6 +5,8 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using Thread = System.Threading.Thread;
+using ApartmentState = System.Threading.ApartmentState;
 using System.Windows.Forms;
 
 namespace ReplayClip
@@ -1901,119 +1903,178 @@ namespace ReplayClip
     }
 
     /// <summary>
-    /// Startanimation beim ersten Öffnen: Logo-Ring zieht sich auf, Punkt springt auf, Schriftzug blendet ein,
-    /// dann gleitet die Fläche nach oben weg und gibt die Oberfläche frei (~1,2 s). Klick überspringt.
+    /// Startanimation: eigenes, randloses Fenster über dem Hauptfenster, das in einem EIGENEN Thread läuft und
+    /// zeichnet – so ruckelt es nicht, während das Hauptfenster nebenbei Bibliothek und Vorschaubilder lädt.
+    /// Logo-Ring zieht sich auf, Punkt springt auf, Schriftzug erscheint; dann blendet das Fenster weich aus
+    /// (Fenster-Transparenz macht der Compositor – kein Neu-Layout des Hauptfensters). Klick überspringt.
     /// </summary>
-    public sealed class StartSplash : Control
+    public sealed class StartSplash : Form
     {
-        double t0;
-        bool closing;
-        const double Draw = 0.85, Out = 0.38;
+        static volatile StartSplash current;
+        readonly Font fTitle, fSub;
+        readonly string version;
+        readonly Color cBg, cPanel, cPanel2, cAccent, cSec, cRec, cText, cDim;
+        Bitmap bg;
+        readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+        double skipAt = -1;
+        volatile bool done;
+        const double Draw = 0.9, Fade = 0.32;
 
-        StartSplash()
+        [DllImport("dwmapi.dll")] static extern int DwmFlush();
+
+        StartSplash(Rectangle bounds, Font title, Font sub)
         {
+            fTitle = title; fSub = sub; version = Program.Version;
+            cBg = Theme.Bg; cPanel = Theme.Panel; cPanel2 = Theme.Panel2; cAccent = Theme.Accent; cSec = Theme.Secondary; cRec = Theme.Rec; cText = Theme.Text; cDim = Theme.TextDim;
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            StartPosition = FormStartPosition.Manual;
+            Bounds = bounds;
+            TopMost = true;
+            BackColor = cBg;
+            AutoScaleMode = AutoScaleMode.None;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.Opaque, true);
             Cursor = Cursors.Hand;
+            Opacity = 0.995;   // gleich als transparentes Fenster anlegen – kein Umschalten mitten in der Animation
         }
 
-        public static void Play(Form f)
+        protected override bool ShowWithoutActivation { get { return true; } }
+        protected override CreateParams CreateParams
         {
-            if (!Anim.Enabled || f == null || f.IsDisposed) return;
-            foreach (Control c in f.Controls) if (c is StartSplash) return;   // läuft schon
-            var s = new StartSplash { Bounds = new Rectangle(0, 0, f.ClientSize.Width, f.ClientSize.Height), Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top };
-            f.Controls.Add(s);
-            s.BringToFront();
-            s.t0 = Anim.Now;
+            get { var cp = base.CreateParams; cp.ExStyle |= 0x00000080 | 0x08000000; return cp; }   // TOOLWINDOW | NOACTIVATE
+        }
+
+        /// <summary>Über dem (sichtbaren) Hauptfenster abspielen.</summary>
+        public static void Play(Form host)
+        {
+            if (!Anim.Enabled || host == null || host.IsDisposed || !host.Visible || current != null) return;
+            if (host.WindowState == FormWindowState.Minimized) return;
+            Rectangle r;
+            try { r = host.RectangleToScreen(host.ClientRectangle); } catch { return; }
+            if (r.Width < 200 || r.Height < 200) return;
+            // Schriften für den eigenen Thread klonen (GDI+-Objekte nicht über Threads teilen)
+            var title = (Font)Theme.Semi(24f).Clone();
+            var sub = (Font)Theme.F(9.5f).Clone();
+            var t = new Thread(() =>
+            {
+                try
+                {
+                    var s = new StartSplash(r, title, sub);
+                    current = s;
+                    Application.Run(s);
+                }
+                catch (Exception ex) { Log.Warn("Startanimation: " + ex.Message); }
+                finally { current = null; title.Dispose(); sub.Dispose(); }
+            }) { IsBackground = true, Name = "Startanimation" };
+            t.SetApartmentState(ApartmentState.STA);
+            t.Start();
             SoundFx.Ui("start");
-            s.Click += (o, e) => { if (Anim.Now - s.t0 < Draw) s.t0 = Anim.Now - Draw; };
-            Anim.Run(s.Step);
         }
 
-        double Age { get { return (Anim.Now - t0) * Anim.Factor; } }
-
-        bool Step()
+        protected override void OnShown(EventArgs e)
         {
-            if (IsDisposed || Parent == null) return false;
-            double a = Age;
-            if (a >= Draw + Out)
+            base.OnShown(e);
+            // eigener Bildtakt: an die Bildwiederholrate gekoppelt (DwmFlush), zeichnet synchron im Splash-Thread
+            var pacer = new Thread(() =>
             {
-                var p = Parent;
-                p.Controls.Remove(this);
-                Dispose();
-                return false;
-            }
-            if (a > Draw)
+                while (!done)
+                {
+                    try { if (DwmFlush() != 0) Thread.Sleep(8); } catch { Thread.Sleep(8); }
+                    try { BeginInvoke(new Action(Frame)); } catch { break; }
+                }
+            }) { IsBackground = true, Name = "Startanimation-Takt" };
+            pacer.Start();
+        }
+
+        double Age { get { double a = clock.Elapsed.TotalSeconds * Anim.Factor; return skipAt >= 0 ? Math.Max(a, Draw) : a; } }
+
+        bool busy;
+        void Frame()
+        {
+            if (done || IsDisposed || busy) return;
+            busy = true;
+            try
             {
-                closing = true;
-                double k = Anim.EaseOut((float)Math.Min(1, (a - Draw) / Out));
-                int h = Parent.ClientSize.Height;
-                Top = -(int)(h * k * k);   // erst langsam, dann zügig nach oben weg
+                double a = Age;
+                if (a >= Draw + Fade) { done = true; Close(); return; }
+                if (a > Draw) Opacity = Math.Max(0, 1 - (a - Draw) / Fade);
+                Invalidate();
+                Update();
             }
-            Invalidate();
-            return true;
+            finally { busy = false; }
+        }
+
+        protected override void OnClick(EventArgs e)
+        {
+            base.OnClick(e);
+            if (skipAt < 0) skipAt = clock.Elapsed.TotalSeconds;
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            done = true;
+            if (bg != null) { bg.Dispose(); bg = null; }
+            base.OnFormClosed(e);
         }
 
         static float Ease(double x) { x = Math.Max(0, Math.Min(1, x)); return (float)(1 - Math.Pow(1 - x, 3)); }
 
+        /// <summary>Hintergrund (Verlauf + Glow) einmal vorrechnen – der Glow-Verlauf ist das Teuerste.</summary>
+        void BuildBg()
+        {
+            int W = Width, H = Height;
+            bg = new Bitmap(W, H, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+            using (var g = Graphics.FromImage(bg))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var b = new LinearGradientBrush(new Rectangle(0, 0, W, H + 1), Gfx.Light(cBg, 0.02f), cBg, 90f)) g.FillRectangle(b, 0, 0, W, H);
+                float cx = W / 2f, cy = H / 2f - Theme.S(24), gr = Theme.S(240);
+                using (var path = new GraphicsPath())
+                {
+                    path.AddEllipse(cx - gr, cy - gr, gr * 2, gr * 2);
+                    using (var pb = new PathGradientBrush(path)) { pb.CenterColor = Gfx.Alpha(cAccent, 46); pb.SurroundColors = new[] { Color.FromArgb(0, 0, 0, 0) }; g.FillPath(pb, path); }
+                }
+            }
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
+            if (bg == null || bg.Width != Width || bg.Height != Height) BuildBg();
+            g.DrawImageUnscaled(bg, 0, 0);
             g.SmoothingMode = SmoothingMode.AntiAlias;
             int W = Width, H = Height;
             double a = Age;
-            using (var b = new LinearGradientBrush(new Rectangle(0, 0, W, H + 1), Gfx.Light(Theme.Bg, 0.02f), Theme.Bg, 90f)) g.FillRectangle(b, 0, 0, W, H);
-
             float cx = W / 2f, cy = H / 2f - Theme.S(24);
-            // weicher Glow hinter dem Logo
-            float glow = Ease(a / 0.6);
-            using (var path = new GraphicsPath())
-            {
-                float gr = Theme.S(220);
-                path.AddEllipse(cx - gr, cy - gr, gr * 2, gr * 2);
-                using (var pb = new PathGradientBrush(path))
-                {
-                    pb.CenterColor = Gfx.Alpha(Theme.Accent, (int)(46 * glow));
-                    pb.SurroundColors = new[] { Color.FromArgb(0, 0, 0, 0) };
-                    g.FillPath(pb, path);
-                }
-            }
-
+            // leichtes Heranzoomen beim Ausblenden
+            float z = a > Draw ? 1f + (float)((a - Draw) / Fade) * 0.06f : 1f;
+            if (z != 1f) { g.TranslateTransform(cx, cy); g.ScaleTransform(z, z); g.TranslateTransform(-cx, -cy); }
             float R = Theme.S(46);
             var rr = new RectangleF(cx - R, cy - R, R * 2, R * 2);
-            using (var p = new Pen(Theme.Panel2, Theme.S(7))) g.DrawEllipse(p, rr);
+            using (var p = new Pen(cPanel2, Theme.S(7))) g.DrawEllipse(p, rr);
             float sweep = 300 * Ease(a / 0.55);
-            float rot = (float)(-240 + 180 * Ease(a / 0.7));
+            float rot = -240 + 180 * Ease(a / 0.75);
             if (sweep > 1)
-                using (var gb = Gfx.Gradient(rr, Theme.Accent, Theme.Secondary, 45))
-                using (var p = new Pen(gb, Theme.S(7)))
-                {
-                    p.StartCap = p.EndCap = LineCap.Round;
-                    g.DrawArc(p, rr, rot, sweep);
-                }
-            // Aufnahme-Punkt: springt mit leichtem Überschwingen auf
+                using (var gb = Gfx.Gradient(rr, cAccent, cSec, 45))
+                using (var p = new Pen(gb, Theme.S(7))) { p.StartCap = p.EndCap = LineCap.Round; g.DrawArc(p, rr, rot, sweep); }
             double d = (a - 0.3) / 0.3;
             if (d > 0)
             {
                 double x = Math.Min(1, d);
                 float pop = (float)(1 + 0.35 * Math.Sin(x * Math.PI) * (1 - x * 0.4));
                 float dr = Theme.S(13) * Ease(x) * pop;
-                using (var b = new SolidBrush(Gfx.Alpha(Theme.Rec, (int)(60 * Ease(x))))) g.FillEllipse(b, cx - dr * 1.9f, cy - dr * 1.9f, dr * 3.8f, dr * 3.8f);
-                using (var b = new SolidBrush(Theme.Rec)) g.FillEllipse(b, cx - dr, cy - dr, dr * 2, dr * 2);
+                using (var b = new SolidBrush(Gfx.Alpha(cRec, (int)(60 * Ease(x))))) g.FillEllipse(b, cx - dr * 1.9f, cy - dr * 1.9f, dr * 3.8f, dr * 3.8f);
+                using (var b = new SolidBrush(cRec)) g.FillEllipse(b, cx - dr, cy - dr, dr * 2, dr * 2);
             }
-            // Schriftzug + Version
             float tf = Ease((a - 0.35) / 0.35);
             if (tf > 0)
             {
                 int dy = (int)((1 - tf) * Theme.S(14));
                 var tr = new Rectangle(0, (int)(cy + R + Theme.S(22)) + dy, W, Theme.S(44));
-                TextRenderer.DrawText(g, "ReplayClip", Theme.Semi(24f), tr, Gfx.Lerp(Theme.Bg, Theme.Text, tf), Gfx.Center);
+                TextRenderer.DrawText(g, "ReplayClip", fTitle, tr, Gfx.Lerp(cBg, cText, tf), Gfx.Center);
                 var vr = new Rectangle(0, tr.Bottom + Theme.S(2), W, Theme.S(22));
-                TextRenderer.DrawText(g, "Version " + Program.Version, Theme.F(9.5f), vr, Gfx.Lerp(Theme.Bg, Theme.TextDim, tf), Gfx.Center);
+                TextRenderer.DrawText(g, "Version " + version, fSub, vr, Gfx.Lerp(cBg, cDim, tf), Gfx.Center);
             }
-            // Akzentlinie unten, die beim Wegschieben sichtbar ist
-            if (closing)
-                using (var gb = Gfx.Gradient(new RectangleF(0, H - Theme.S(3), W, Theme.S(3)), Theme.Accent, Theme.Secondary, 0))
-                    g.FillRectangle(gb, 0, H - Theme.S(3), W, Theme.S(3));
         }
     }
 

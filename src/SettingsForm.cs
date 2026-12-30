@@ -324,6 +324,9 @@ namespace ReplayClip
             { "Mini-Anzeige", "Ecke für die Mini-Anzeige. Am besten eine, in der dein Spiel nichts Wichtiges zeigt (Minimap, Munition …)." },
             { "Klick-Sounds", "Kurze, leise Töne beim Navigieren und Klicken. Werden nie über einen Clip-Sound gelegt." },
             { "Mini-Anzeige im Spiel", "Kleine Pille über dem Spiel, damit du siehst, dass Rewind läuft bzw. wie lange die Aufnahme schon geht. Klickt durch. Wie die Einblendungen nur im randlosen Fenstermodus sichtbar, nicht bei exklusivem Vollbild." },
+            { "Seitenleiste", "Öffnet die Schnell-Leiste am rechten Bildschirmrand: Status, Clip speichern, Aufnahme, Screenshot und die neuesten Clips – ohne das große Fenster. Standard Alt+Z." },
+            { "Klick aufs Tray-Symbol", "Was ein einfacher Klick aufs ReplayClip-Symbol unten rechts öffnet. Doppelklick öffnet immer das Hauptfenster." },
+            { "Erneut starten", "Läuft ReplayClip schon im Hintergrund und du startest es nochmal (Startmenü, Windows-Suche, Verknüpfung): Seitenleiste oder Hauptfenster. Die Seitenleiste lädt die Bibliothek gar nicht erst – spart RAM." },
             { "Fenster schließen", "Was beim Schließen des Fensters passiert: ReplayClip läuft im Infobereich (Tray) weiter. Hier wählst du, ob und wie das angezeigt wird." },
             { "ffmpeg.exe", "FFmpeg macht die eigentliche Aufnahme. „Herunterladen“ richtet es automatisch ein." },
             { "Gerät", "Mikrofon oder Ausgabegerät, das auf dieser Spur aufgenommen wird." },
@@ -543,12 +546,18 @@ namespace ReplayClip
             hkSave = new HotkeyBox();
             hkToggle = new HotkeyBox();
             hkShot = new HotkeyBox();
+            var hkQuick = new HotkeyBox();
             Ui.Row(keys, "Clip speichern", Ui.Flow(Ui.Field(hkSave, Px(230), null, "save"), Ui.IconButton("delete", "Kürzel entfernen (Esc)", (s2, e2) => { hkSave.ClearHotkey(); host.RegisterHotkeys(); lblHotkeyWarn.Text = host.HotkeyWarning ?? ""; })));
             Ui.Row(keys, "Aufnahme an/aus", Ui.Flow(Ui.Field(hkToggle, Px(230), null, "record"), Ui.IconButton("delete", "Kürzel entfernen (Esc)", (s2, e2) => { hkToggle.ClearHotkey(); host.RegisterHotkeys(); lblHotkeyWarn.Text = host.HotkeyWarning ?? ""; })));
             Ui.Row(keys, "Screenshot", Ui.Flow(Ui.Field(hkShot, Px(230), null, "camera"), Ui.IconButton("delete", "Kürzel entfernen (Esc)", (s2, e2) => { hkShot.ClearHotkey(); host.RegisterHotkeys(); lblHotkeyWarn.Text = host.HotkeyWarning ?? ""; })));
             hkShot.Enter += (s, e) => host.UnregisterHotkeys();
             hkShot.Leave += (s, e) => { host.RegisterHotkeys(); lblHotkeyWarn.Text = host.HotkeyWarning ?? ""; };
             hkShot.HotkeyChanged += (s, e) => { settings.ShotHotkeyMods = hkShot.Mods; settings.ShotHotkeyKey = hkShot.Key; settings.Save(); };
+            Ui.Row(keys, "Seitenleiste", Ui.Flow(Ui.Field(hkQuick, Px(230), null, "list"), Ui.IconButton("delete", "Kürzel entfernen (Esc)", (s2, e2) => { hkQuick.ClearHotkey(); host.RegisterHotkeys(); lblHotkeyWarn.Text = host.HotkeyWarning ?? ""; })));
+            hkQuick.SetHotkey(settings.QuickHotkeyMods, settings.QuickHotkeyKey);
+            hkQuick.Enter += (s, e) => host.UnregisterHotkeys();
+            hkQuick.Leave += (s, e) => { host.RegisterHotkeys(); lblHotkeyWarn.Text = host.HotkeyWarning ?? ""; };
+            hkQuick.HotkeyChanged += (s, e) => { settings.QuickHotkeyMods = hkQuick.Mods; settings.QuickHotkeyKey = hkQuick.Key; settings.Save(); };
             cmbController = Ui.Combo(Px(260));
             foreach (var n in Gamepad.Names) cmbController.Items.Add(n);
             Ui.Row(keys, "Controller", cmbController);
@@ -1093,6 +1102,18 @@ namespace ReplayClip
             cmbClose.SelectedIndex = settings.CloseNotice;
             cmbClose.SelectedIndexChanged += (s, e) => { settings.CloseNotice = cmbClose.SelectedIndex; settings.Save(); };
             Ui.Row(beh, "Fenster schließen", cmbClose);
+            var cmbTray = Ui.Combo(Px(340));
+            cmbTray.Items.Add("Seitenleiste (schnell, spart RAM)");
+            cmbTray.Items.Add("Hauptfenster");
+            cmbTray.SelectedIndex = settings.TrayClickOpens;
+            cmbTray.SelectedIndexChanged += (s, e) => { settings.TrayClickOpens = cmbTray.SelectedIndex; settings.Save(); };
+            Ui.Row(beh, "Klick aufs Tray-Symbol", cmbTray);
+            var cmbRel = Ui.Combo(Px(340));
+            cmbRel.Items.Add("Seitenleiste (schnell, spart RAM)");
+            cmbRel.Items.Add("Hauptfenster");
+            cmbRel.SelectedIndex = settings.RelaunchOpens;
+            cmbRel.SelectedIndexChanged += (s, e) => { settings.RelaunchOpens = cmbRel.SelectedIndex; settings.Save(); };
+            Ui.Row(beh, "Erneut starten", cmbRel);
             var chkSplash = new FxToggle { Text = "Startanimation beim ersten Öffnen des Fensters", Checked = settings.StartAnimation };
             chkSplash.CheckedChanged += (s, e) => { settings.StartAnimation = chkSplash.Checked; settings.Save(); };
             Ui.Row(beh, null, chkSplash);
