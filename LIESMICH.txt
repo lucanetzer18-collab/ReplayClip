@@ -3,23 +3,23 @@ Die Version steht in der Titelleiste und oben neben dem Namen.
 =====================================================================
 
 SEITENLEISTE (Alt+Z) – WIE FRÜHER DAS NVIDIA-OVERLAY
-- Alt+Z (oder Klick aufs Tray-Symbol) schiebt links am Bildschirmrand eine schlanke Leiste rein: Status, Clip speichern,
+- Alt+Z (auf Wunsch auch ein Klick aufs Tray-Symbol: Einstellungen > Allgemein) schiebt links am Bildschirmrand eine schlanke Leiste rein: Status, Clip speichern,
   Aufnahme, Screenshot, Rewind pausieren und die 8 neuesten Clips. Klick daneben oder Esc schließt sie.
 - Das große Fenster wird dafür nicht geladen – spart RAM. Doppelklick aufs Tray-Symbol öffnet das Hauptfenster.
 
 MODI OBEN IN DER LEISTE (Rewind / Aufnahme) + SCREENSHOT-KNOPF
-- Rewind: Replay-Puffer läuft immer, Alt+F10 speichert die letzten Minuten. Pausieren: Einstellungen > Video & Rewind,
+- Rewind: Replay-Puffer läuft immer, Alt+F5 speichert die letzten Minuten. Pausieren: Einstellungen > Video & Rewind,
   Tray-Menü oder Seitenleiste. "Rewind nur, wenn eines dieser Programme läuft" (z.B. Discord) spart Strom und SSD.
-- Aufnahme: dauerhaft aufnehmen (Turniere usw.), Start/Stopp oben oder Alt+F9. Speicherort, Ordner und
+- Aufnahme: dauerhaft aufnehmen (Turniere usw.), Start/Stopp oben oder Alt+F6. Speicherort, Ordner und
   "GB frei halten" unter Einstellungen > Aufnahme-Modus. Während einer Aufnahme ist Rewind aus.
-- Screenshot: eigener Knopf oben oder Alt+F12, in jedem Modus. Bibliothek links: Clips / Aufnahmen / Screenshots.
+- Screenshot: eigener Knopf oben oder Alt+F7, in jedem Modus. Bibliothek links: Clips / Aufnahmen / Screenshots.
 - Tags/Spiele: Klick auf den Farbpunkt links = Farbe ändern, "+" bei Tags = neuen Tag anlegen.
 - Einstellungen haben oben links eine Suche. Einstellungen > Screenshots: Speicherort, Ordner (ungeordnet, nach Spiel,
   Spiel + Monat, Monat + Spiel, Datum), PNG/JPG, Zwischenablage. Doppelklick = Bild-Editor.
 
 WAS ES MACHT
 - Nimmt im Hintergrund dauerhaft einen Monitor auf und behält die letzten X Minuten (1–20).
-- Hotkey (Standard: Alt+F10) speichert die letzten X Minuten als MP4.
+- Hotkey (Standard: Alt+F5) speichert die letzten X Minuten als MP4.
 - Standard: Nach jedem gespeicherten Clip beginnt der Puffer neu – mehrere Clips hintereinander
   enthalten keine doppelten Szenen (abschaltbar: Einstellungen > Aufnahme > Puffer).
 - Bild: Windows Desktop Duplication (GPU) + Encoder der Grafikkarte -> kaum CPU-Last.
@@ -40,7 +40,7 @@ ERSTER START
    SmartScreen meckert evtl. (unsigniert): "Weitere Informationen" -> "Trotzdem ausführen".
 2. Fehlt FFmpeg, erscheint oben ein Hinweis -> "Jetzt einrichten" -> "Herunterladen".
 3. Zahnrad oben rechts -> "Audiospuren": Spuren prüfen, "Test starten" zeigt Live-Pegel.
-4. Rewind startet von selbst – ab jetzt speichert Alt+F10 die letzten Minuten.
+4. Rewind startet von selbst – ab jetzt speichert Alt+F5 die letzten Minuten.
 
 BIBLIOTHEK (Hauptfenster)
 - Links: Alle Clips, Favoriten, Schnitte, Spiele/Apps und Tags – Klick filtert.
@@ -67,7 +67,7 @@ EDITOR (Doppelklick auf einen Clip)
 AUSSEHEN & SOUND (Einstellungen)
 - Aussehen: Primär- und Sekundärfarbe (Vorlagen oder frei), Schrift (Inter, Segoe UI Variable,
   Bahnschrift, Segoe UI – nach Neustart), Animationen voll/reduziert/aus.
-- Sound & Hinweise: tiefer Ton beim Drücken des Hotkeys, danach der (höhere) Sound bei "Clip gespeichert" (mehrere eingebaut oder eigene WAV/MP3/OGG),
+- Sound & Hinweise: kurzes Einrasten beim Drücken des Hotkeys, danach der Sound bei "Clip gespeichert" (mehrere eingebaut oder eigene WAV/MP3/OGG),
   Lautstärke, Warnton bei Fehler, Einblendung über dem Spiel (Position wählbar).
   Die Einblendung funktioniert im randlosen Vollbild-Fenstermodus; bei exklusivem Vollbild
   zeichnet Windows nichts über das Spiel – dann hörst du nur den Sound.
@@ -90,8 +90,9 @@ TON TESTEN (Einstellungen > Audiospuren > "Pegel und Test")
   "Desktop-Apps den Zugriff erlauben" = Ein. Bei Headsets oft "Standard-Kommunikationsgerät" wählen.
 
 HINWEISE
-- Alt+F10 ist auch der Hotkey der NVIDIA App: dort Instant Replay ausschalten oder hier eine
-  andere Taste setzen (Einstellungen > Tastenkürzel).
+- Wer von einer Version vor 27.1.3 kommt, behält seine Tasten (früher Alt+F10 / F9 / F12). Alt+F10 ist auch der
+  Hotkey der NVIDIA App. Ändern: Einstellungen > Tastenkürzel.
+- Bei einer Neuinstallation startet ReplayClip mit Windows im Infobereich. Abschalten: Einstellungen > Allgemein.
 - Schließen (X) blendet nur aus – ReplayClip läuft im Infobereich weiter. Beenden über das Tray-Symbol.
 - FFmpeg läuft als Unterprozess von ReplayClip (im Task-Manager unter ReplayClip aufklappbar). Wird ReplayClip
   beendet – auch per "Task beenden" –, beendet Windows FFmpeg automatisch mit.
@@ -102,7 +103,6 @@ HINWEISE
   Clip-Attribute > Audio > Anzahl Spuren einstellen, dann neu auf die Timeline ziehen.
 - Der Puffer liegt automatisch im Arbeitsspeicher, wenn er höchstens ein Viertel des RAMs braucht (schont die SSD),
   sonst als 2-Sekunden-Stücke im Puffer-Ordner (SSD empfohlen). Einstellbar unter Video & Rewind > Puffer-Ort.
-- Discord-Status: zeigt bei deinem Discord-Profil z.B. "Clipt Minecraft · mit ReplayClip" (Einstellungen > Allgemein).
 - Protokoll: %LOCALAPPDATA%\ReplayClip\Logs\replayclip.log – bei Problemen einfach mitschicken (Einstellungen > Über).
 - Geschützte Inhalte (Netflix etc.) werden schwarz aufgenommen.
 
@@ -112,4 +112,5 @@ DATEIEN
 
 SELBST NEU BAUEN
 - build.bat doppelklicken (nutzt den in Windows eingebauten C#-Compiler).
+- Sounds: SFX Kit von Wyzowl, CC0 (src\sounds\LICENSE-Sounds.txt).
 - Quellcode liegt im Ordner src. Schrift Inter: SIL Open Font License (src\fonts\LICENSE-Inter.txt).

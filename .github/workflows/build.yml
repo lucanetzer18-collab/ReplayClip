@@ -1,0 +1,17 @@
+# Prüft bei jedem Pull Request, ob sich ReplayClip unter Windows bauen lässt (veröffentlicht nichts).
+name: Build
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bauen
+        shell: cmd
+        run: call build.bat ci

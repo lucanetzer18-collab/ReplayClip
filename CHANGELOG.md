@@ -3,6 +3,14 @@
 Neue Einträge immer oben einfügen. Der Abschnitt mit der passenden Versionsnummer wird beim Release
 automatisch als Beschreibung übernommen und in der App beim Update angezeigt.
 
+## 27.1.3
+- **Alle Sounds ausgetauscht**: echte, aufeinander abgestimmte Sounds statt künstlicher Pling-Töne – für Clip, Hotkey, Screenshot, Aufnahme, Fehler, Startanimation und alle Klicks. 21 Sounds zur Auswahl unter Sound & Hinweise (oder weiter eine eigene Datei). Deine bisherige Auswahl wird automatisch auf den passenden neuen Sound umgestellt.
+- **Info-Symbole in den Einstellungen**: Hinter Überschriften, Feldern und Schaltern sitzt jetzt ein kleines „i“. Maus drüber oder Klick zeigt sofort, was man dort einstellt.
+- **Seitenleiste**: Knöpfe „Pausieren“, „Bibliothek“ und „Optionen“ haben jetzt saubere runde Ecken statt eckiger dunkler Kästen.
+- **Discord-Status entfernt** (samt App-ID-Feld). „Für Discord“ zum Verkleinern von Clips bleibt.
+- **Neue Standard-Einstellungen für Neuinstallationen**: startet mit Windows im Infobereich, Tray-Klick und erneuter Start öffnen das Hauptfenster, Tasten Alt+F5 (Clip), Alt+F6 (Aufnahme), Alt+F7 (Screenshot), Farben Violett und Cyan. Bestehende Einstellungen bleiben, wie sie sind.
+- **Fehler behoben**: „Standardfarben“ setzte noch die alten Farben Grün und Blau.
+
 ## 27.1.2
 - **Discord-Status ist jetzt fest eingebaut**: Läuft Discord, steht bei deinem Profil automatisch z.B. **„Clipt Minecraft · mit ReplayClip“** – keine App-ID mehr nötig. Abschalten unter Einstellungen › Allgemein › „Discord-Status anzeigen“.
 

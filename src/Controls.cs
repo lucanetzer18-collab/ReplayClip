@@ -426,28 +426,38 @@ namespace ReplayClip
     /// <summary>Gemeinsame, dunkle Tooltips.</summary>
     public static class Tips
     {
-        static ToolTip tip;
+        static ToolTip slow, fast;
 
-        public static void Set(Control c, string text)
+        static ToolTip Make(int delay)
         {
-            if (tip == null)
+            var tip = new ToolTip { OwnerDraw = true, InitialDelay = delay, ReshowDelay = Math.Min(delay, 100), AutoPopDelay = 30000 };
+            tip.Popup += (s, e) =>
             {
-                tip = new ToolTip { OwnerDraw = true, InitialDelay = 450, ReshowDelay = 100, AutoPopDelay = 20000 };
-                tip.Popup += (s, e) =>
-                {
-                    // lange Erklärungen umbrechen (max. ~360 px breit)
-                    var sz = TextRenderer.MeasureText(tip.GetToolTip(e.AssociatedControl), Theme.F(8.5f), new Size(Theme.S(360), 0), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
-                    e.ToolTipSize = new Size(sz.Width + Theme.S(20), sz.Height + Theme.S(14));
-                };
-                tip.Draw += (s, e) =>
-                {
-                    e.Graphics.Clear(Theme.Panel2);
-                    using (var p = new Pen(Theme.Border)) e.Graphics.DrawRectangle(p, 0, 0, e.Bounds.Width - 1, e.Bounds.Height - 1);
-                    var r = new Rectangle(Theme.S(10), Theme.S(7), e.Bounds.Width - Theme.S(20), e.Bounds.Height - Theme.S(14));
-                    TextRenderer.DrawText(e.Graphics, e.ToolTipText, Theme.F(8.5f), r, Theme.Text, TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.Left);
-                };
-            }
-            tip.SetToolTip(c, text);
+                // lange Erklärungen umbrechen (max. ~360 px breit)
+                var sz = TextRenderer.MeasureText(tip.GetToolTip(e.AssociatedControl), Theme.F(8.5f), new Size(Theme.S(360), 0), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+                e.ToolTipSize = new Size(sz.Width + Theme.S(20), sz.Height + Theme.S(14));
+            };
+            tip.Draw += (s, e) =>
+            {
+                e.Graphics.Clear(Theme.Panel2);
+                using (var p = new Pen(Theme.Border)) e.Graphics.DrawRectangle(p, 0, 0, e.Bounds.Width - 1, e.Bounds.Height - 1);
+                var r = new Rectangle(Theme.S(10), Theme.S(7), e.Bounds.Width - Theme.S(20), e.Bounds.Height - Theme.S(14));
+                TextRenderer.DrawText(e.Graphics, e.ToolTipText, Theme.F(8.5f), r, Theme.Text, TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.Left);
+            };
+            return tip;
+        }
+
+        /// <summary>Erklärung beim Drüberfahren. quick = ohne Wartezeit (Info-Symbole).</summary>
+        public static void Set(Control c, string text, bool quick = false)
+        {
+            if (quick) (fast ?? (fast = Make(60))).SetToolTip(c, text);
+            else (slow ?? (slow = Make(450))).SetToolTip(c, text);
+        }
+
+        /// <summary>Sofort anzeigen (Klick aufs Info-Symbol).</summary>
+        public static void ShowNow(Control c, string text)
+        {
+            if (fast != null) fast.Show(text, c, 0, c.Height + Theme.S(4), 15000);
         }
     }
 

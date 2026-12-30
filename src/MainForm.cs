@@ -78,7 +78,15 @@ namespace ReplayClip
         public MainForm(bool minimized)
         {
             settings = Settings.Load();
-            startHidden = minimized || settings.StartMinimized;
+            if (settings.IsNew)
+            {
+                // Allererster Start: Standard ist "Mit Windows starten" (abschaltbar unter Allgemein)
+                settings.IsNew = false;
+                Autostart.Set(true);
+                settings.Save();
+            }
+            // Beim ersten Start immer mit Fenster (Einführung) – danach je nach Einstellung nur im Infobereich
+            startHidden = minimized || (settings.StartMinimized && settings.OnboardingDone);
             recorder = new Recorder(() => settings);
             Thumbnailer.FfmpegPath = () => Ffmpeg.Find(settings);
             Library.RootsProvider = AllLibraryRoots;
@@ -124,7 +132,6 @@ namespace ReplayClip
             uiTimer.Tick += (s, e) =>
             {
                 if (++autoTick % 6 == 0) CheckAutoApps();
-                if (autoTick % 10 == 0) UpdatePresence();
                 if (autoTick % 120 == 60 && !Visible) LightCleanup();   // im Hintergrund: alle ~60 s aufräumen
                 UpdateStatusPill();
                 UpdateStatus();
@@ -1488,7 +1495,6 @@ namespace ReplayClip
             Library.SaveNow();
             UnhookSystemEvents();
             StatusPill.Set(null, Color.Empty, Rectangle.Empty, 0);
-            DiscordPresence.Set(false, settings.DiscordId, null, null, DateTime.MinValue);
             Thread.Sleep(150);
             Log.Info("ReplayClip beendet.");
             Log.Flush();
@@ -1826,33 +1832,6 @@ namespace ReplayClip
                 lastHeap = GC.GetTotalMemory(false);
                 if (!recorder.InRam)
                     using (var me = Process.GetCurrentProcess()) Native.SetProcessWorkingSetSize(me.Handle, (IntPtr)(-1), (IntPtr)(-1));
-            }
-            catch { }
-        }
-
-        // ---------------- Discord-Status ----------------
-
-        string presGame; DateTime presSeen, presStart;
-
-        void UpdatePresence()
-        {
-            try
-            {
-                string id = settings.DiscordId;
-                if (!settings.DiscordPresence || id.Length == 0 || exiting) { DiscordPresence.Set(false, id, null, null, DateTime.MinValue); return; }
-                string g = Native.ForegroundGame(settings.AutoAppList());
-                if (g != null)
-                {
-                    if (g != presGame) presStart = DateTime.UtcNow;
-                    presGame = g; presSeen = DateTime.UtcNow;
-                }
-                else if (presGame != null && (DateTime.UtcNow - presSeen).TotalSeconds > 90) presGame = null;   // z.B. kurz in Discord gewechselt
-                if (recorder.IsRecordingFile)
-                    DiscordPresence.Set(true, id, presGame != null ? "Nimmt " + presGame + " auf" : "Nimmt gerade auf", "mit ReplayClip", recorder.RecordStarted.ToUniversalTime());
-                else if (recorder.IsActive && presGame != null)
-                    DiscordPresence.Set(true, id, "Clipt " + presGame, "mit ReplayClip", presStart);
-                else
-                    DiscordPresence.Set(false, id, null, null, DateTime.MinValue);
             }
             catch { }
         }

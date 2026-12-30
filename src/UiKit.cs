@@ -486,6 +486,8 @@ namespace ReplayClip
                 // Verlauf der Kopfzeile durchscheinen lassen
                 try { ButtonRenderer.DrawParentBackground(g, ClientRectangle, this); painted = true; } catch { }
             }
+            var bar = Parent as QuickBar;
+            if (bar != null) { bar.PaintBackdrop(g, Top, ClientRectangle); painted = true; }   // Verlauf statt eckigem Kasten
             if (!painted) g.Clear(Theme.EffectiveBack(Parent));
             float h = hover.Value, p = press.Value, t = tog.Value;
             var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
@@ -1251,6 +1253,44 @@ namespace ReplayClip
 
     // ======================= Karte (ersetzt GroupBox) =======================
 
+    /// <summary>Kleines „i“ im Kreis: Maus drüber (oder Klick) zeigt sofort die Erklärung.</summary>
+    public sealed class InfoDot : Control, IFxControl
+    {
+        readonly string text;
+        readonly Tween hover;
+
+        public InfoDot(string text)
+        {
+            this.text = text;
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+            SetStyle(ControlStyles.Selectable, false);
+            hover = new Tween(this, 0, 16);
+            Size = new Size(Theme.S(18), Theme.S(18));
+            Cursor = Cursors.Help;
+            AccessibleName = "Info";
+            AccessibleDescription = text;
+            Tips.Set(this, text, true);
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hover.To(1); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover.To(0); }
+        protected override void OnClick(EventArgs e) { base.OnClick(e); Tips.ShowNow(this, text); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(Theme.EffectiveBack(Parent));
+            float h = hover.Value, d = Theme.S(14), x = (Width - d) / 2f, y = (Height - d) / 2f, cx = x + d / 2;
+            Color c = Gfx.Lerp(Gfx.Lerp(Theme.TextDim, Theme.Accent, 0.55f), Gfx.Light(Theme.Accent, 0.25f), h);
+            using (var b = new SolidBrush(Gfx.Alpha(Theme.Accent, (int)(30 + 60 * h)))) g.FillEllipse(b, x, y, d, d);
+            using (var p = new Pen(c, 1.3f * Theme.Dpi)) g.DrawEllipse(p, x, y, d, d);
+            float s = d / 15f, w = 1.7f * s;
+            using (var b = new SolidBrush(c)) g.FillEllipse(b, cx - 1.1f * s, y + 3.3f * s, 2.2f * s, 2.2f * s);
+            using (var p = new Pen(c, w) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(p, cx, y + 7.2f * s, cx, y + 11.2f * s);
+        }
+    }
+
     public class Card : Panel, IFxControl
     {
         public string Subtitle;
@@ -1276,6 +1316,14 @@ namespace ReplayClip
                 Padding = p;
                 Invalidate();
             }
+        }
+
+        /// <summary>Info-Symbol mit Erklärung hinter dem Titel.</summary>
+        public void SetInfo(string text)
+        {
+            int x = Theme.S(27) + Gfx.Measure(Text, Theme.Semi(10.5f)).Width + Theme.S(6);
+            if (!string.IsNullOrEmpty(Subtitle)) x += Theme.S(6) + Gfx.Measure(Subtitle, Theme.F(8.5f)).Width;
+            Controls.Add(new InfoDot(text) { Location = new Point(x, Theme.S(14)) });
         }
 
         protected override void OnPaintBackground(PaintEventArgs e)

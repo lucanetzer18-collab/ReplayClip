@@ -244,6 +244,7 @@ namespace ReplayClip
             BuildNav("");
             Shown += (o, e) => ShowPageByName(startPage ?? pageInfo[0][0]);
             ApplyHints(this);
+            UpdateEditorVisibility();   // Zeilen „Gerät“/„Apps“ samt Info-Symbol passend zur Spur
         }
 
         TextBox txtFind;
@@ -304,7 +305,7 @@ namespace ReplayClip
             { "Ordnerstruktur", "Wie Clips einsortiert werden – z.B. ein Ordner pro Spiel/App. Spiel-Ordner erscheinen links unter „Spiele & Apps“." },
             { "Weitere Ordner", "Für Fortgeschrittene: zusätzliche Ordner (z.B. eine zweite Platte oder alte Clips), die in der Bibliothek mit angezeigt werden – alles wie ein großer Pool. Videos bei Clips/Aufnahmen, Bilder bei Screenshots." },
             { "Speicherlimit", "Ab dieser Größe löscht ReplayClip die ältesten Clips endgültig (nicht Papierkorb), bis wieder genug Platz ist. Gilt nur für Rewind-Clips im Speicherort. 0 = aus." },
-            { "Speicherplatz", "Wie viel Platz deine Clips gerade belegen und wie viel auf der Platte noch frei ist." },
+            { "Speicherplatz", "So viel Platz bleibt auf der Platte frei: Wird es weniger, stoppt die Aufnahme automatisch und wird gespeichert. 0 = aus." },
             { "Vorschau", "Vorschau in der Bibliothek, wenn du mit der Maus über einen Clip fährst." },
             { "Nach dem Schneiden", "Was mit dem Original passiert, wenn du einen Schnitt speicherst. Schnitte liegen neben dem Original als „… (Schnitt).mp4“, übernehmen dessen Tags und sind als SCHNITT markiert." },
             { "„Für Discord“", "Zielgröße für „Für Discord“: Der Clip wird so klein gerechnet, dass er unter dieses Upload-Limit passt, und landet in der Zwischenablage (Strg+V in Discord)." },
@@ -313,9 +314,14 @@ namespace ReplayClip
             { "Screenshot", "Tastenkürzel für einen Screenshot des aktuellen Bildschirms." },
             { "Controller", "Tastenkombination am Gamepad, die einen Clip speichert – praktisch auf dem Sofa." },
             { "Format", "PNG = verlustfrei und größer, JPG = kleiner, minimal schlechter." },
-            { "Ordner", "Speicherort für diese Dateien." },
+            { "Speichern in", "Hauptordner für diese Dateien. Unterordner legt ReplayClip selbst an." },
+            { "Ordner", "Wie die Dateien in Unterordner sortiert werden, z.B. ein Ordner pro Spiel oder pro Monat." },
             { "Lautstärke", "Lautstärke der ReplayClip-Sounds (nicht die der Aufnahme)." },
             { "Clip gespeichert", "Sound, der beim erfolgreichen Speichern eines Clips gespielt wird." },
+            { "Hotkey gedrückt", "Kurzer Ton direkt beim Drücken der Taste – so weißt du sofort, dass der Clip gespeichert wird." },
+            { "Screenshot gemacht", "Sound, wenn ein Screenshot gespeichert wurde." },
+            { "Aufnahme startet", "Sound, wenn die Dauer-Aufnahme losgeht." },
+            { "Aufnahme gespeichert", "Sound, wenn die Dauer-Aufnahme gestoppt und fertig gespeichert ist." },
             { "Position", "In welcher Bildschirmecke die kurzen Einblendungen erscheinen (Clip gespeichert, läuft im Hintergrund …). Über Spielen nur im randlosen Fenstermodus sichtbar – bei exklusivem Vollbild hörst du nur den Sound." },
             { "Primärfarbe", "Hauptfarbe: Knöpfe, Auswahl, Pegel. Das letzte Feld (+) öffnet eine freie Farbauswahl." },
             { "Sekundärfarbe", "Zweite Farbe: Verläufe, Links und SCHNITT-Markierung. Das letzte Feld (+) öffnet eine freie Farbauswahl." },
@@ -327,11 +333,10 @@ namespace ReplayClip
             { "Seitenleiste", "Öffnet die Schnell-Leiste am linken Bildschirmrand: Status, Clip speichern, Aufnahme, Screenshot und die neuesten Clips – ohne das große Fenster. Standard Alt+Z." },
             { "Klick aufs Tray-Symbol", "Was ein einfacher Klick aufs ReplayClip-Symbol unten rechts öffnet. Doppelklick öffnet immer das Hauptfenster." },
             { "Erneut starten", "Läuft ReplayClip schon im Hintergrund und du startest es nochmal (Startmenü, Windows-Suche, Verknüpfung): Seitenleiste oder Hauptfenster. Die Seitenleiste lädt die Bibliothek gar nicht erst – spart RAM." },
-            { "Discord-App-ID", "Normalerweise leer lassen – dann nutzt ReplayClip die eingebaute App „ReplayClip“. Nur für eine eigene Discord-App die Application ID eintragen." },
-            { "Discord-Status anzeigen", "Zeigt in Discord bei deinem Profil an, was du gerade clipst – z.B. „Clipt Minecraft · mit ReplayClip“. Erkennt Spiele im Vollbild/randlos und die Programme aus „Rewind nur, wenn …“. Ist Discord zu, passiert nichts." },
             { "Fenster schließen", "Was beim Schließen des Fensters passiert: ReplayClip läuft im Infobereich (Tray) weiter. Hier wählst du, ob und wie das angezeigt wird." },
             { "ffmpeg.exe", "FFmpeg macht die eigentliche Aufnahme. „Herunterladen“ richtet es automatisch ein." },
             { "Gerät", "Mikrofon oder Ausgabegerät, das auf dieser Spur aufgenommen wird." },
+            { "Spur-Lautstärke", "Wie laut diese Spur aufgenommen wird. 100 % = unverändert, bis 500 % für leise Mikrofone. Doppelklick = 100 %." },
             { "Quelle", "Was auf dieser Spur landet: ein Gerät (z.B. Mikrofon) oder nur bestimmte Apps (z.B. Discord, Spiel)." },
             { "Apps", "Nur der Ton dieser Programme kommt auf die Spur – so kannst du Discord und Spiel getrennt lauter/leiser machen." },
             { "Name", "Name der Spur – erscheint im Editor und in Schnittprogrammen." },
@@ -346,7 +351,7 @@ namespace ReplayClip
             { "Screenshot auch in die Zwischenablage", "Danach direkt mit Strg+V in Discord & Co. einfügen." },
             { "Favoriten und Clips mit Tags nie", "Schützt markierte Clips vor dem automatischen Löschen durch das Speicherlimit." },
             { "Vorschau beim Überfahren", "Maus über einen Clip = kleine Vorschau; links/rechts bewegen spult durch den Clip." },
-            { "Warnton", "Kurzer Fehlerton, wenn ein Clip nicht gespeichert werden konnte – damit du es im Spiel merkst." },
+            { "Warnton, wenn", "Kurzer Fehlerton, wenn ein Clip nicht gespeichert werden konnte – damit du es im Spiel merkst." },
             { "Kurze Einblendung", "Kleines Fenster über dem Spiel, wenn ein Clip gespeichert wurde. Klickt durch und stiehlt keinen Fokus. Nur im randlosen Fenstermodus sichtbar." },
             { "Zusätzlich Windows-Benachrichtigung", "Zeigt zusätzlich eine Windows-Benachrichtigung (landet auch im Info-Center)." },
             { "Mit Windows starten", "ReplayClip startet beim Anmelden automatisch, minimiert im Infobereich." },
@@ -368,12 +373,12 @@ namespace ReplayClip
         /// <summary>Allen Zeilen-Beschriftungen, ihren Eingabefeldern und den Schaltern eine Erklärung beim Überfahren geben.</summary>
         static void ApplyHints(Control root)
         {
-            foreach (Control c in root.Controls)
+            foreach (Control c in Snapshot(root))   // Kopie: Es kommen beim Durchgehen Info-Symbole dazu
             {
                 var tl = c as TableLayoutPanel;
                 if (tl != null)
                 {
-                    foreach (Control x in tl.Controls)
+                    foreach (Control x in Snapshot(tl))
                     {
                         var lb = x as Label;
                         if (lb == null || tl.GetColumn(lb) != 0) continue;
@@ -383,13 +388,82 @@ namespace ReplayClip
                         Tips.Set(lb, h);
                         var field = tl.GetControlFromPosition(1, tl.GetRow(lb));
                         if (field != null) SetDeep(field, h);
+                        // Beschriftung + Info-Symbol in dieselbe Zelle
+                        int row = tl.GetRow(lb);
+                        var m = lb.Margin;
+                        tl.Controls.Remove(lb);
+                        lb.Margin = new Padding(0, Px(1), 0, 0);
+                        var cell = Ui.Flow(lb, new InfoDot(h) { Margin = new Padding(Px(5), 0, 0, 0) });
+                        cell.Anchor = AnchorStyles.Left;
+                        cell.Margin = m;
+                        tl.Controls.Add(cell, 0, row);
                     }
                 }
+                var card = c as Card;
+                string ch;
+                if (card != null && CardHints.TryGetValue(card.Text, out ch)) card.SetInfo(ch);
                 var tg = c as FxToggle;
-                if (tg != null) { string h = HintFor(tg.Text, true); if (h != null) Tips.Set(tg, h); }
-                ApplyHints(c);
+                if (tg != null) { string h = HintFor(tg.Text, true); if (h != null) { Tips.Set(tg, h); AddDot(tg, h); } }
+                else if (!(c is InfoDot)) ApplyHints(c);
             }
         }
+
+        /// <summary>Beschriftung samt Info-Symbol zeigen/verstecken.</summary>
+        static void ShowLabel(Label l, bool visible)
+        {
+            if (l == null) return;
+            l.Visible = visible;
+            if (l.Parent is FlowLayoutPanel) l.Parent.Visible = visible;
+        }
+
+        static Control[] Snapshot(Control c) { var a = new Control[c.Controls.Count]; c.Controls.CopyTo(a, 0); return a; }
+
+        /// <summary>Info-Symbol direkt hinter einen Schalter setzen.</summary>
+        static void AddDot(FxToggle tg, string h)
+        {
+            var dot = new InfoDot(h) { Margin = new Padding(Px(4), Px(7), 0, 0) };
+            var flow = tg.Parent as FlowLayoutPanel;
+            if (flow != null)
+            {
+                flow.Controls.Add(dot);
+                flow.Controls.SetChildIndex(dot, flow.Controls.GetChildIndex(tg) + 1);
+                return;
+            }
+            var t = tg.Parent as TableLayoutPanel;
+            if (t == null) return;
+            int row = t.GetRow(tg), col = t.GetColumn(tg), span = t.GetColumnSpan(tg);
+            t.Controls.Remove(tg);
+            var cell = Ui.Flow(tg, dot);
+            t.Controls.Add(cell, col, row);
+            t.SetColumnSpan(cell, span);
+        }
+
+        /// <summary>Erklärungen hinter den Karten-Titeln.</summary>
+        static readonly Dictionary<string, string> CardHints = new Dictionary<string, string>
+        {
+            { "Video (gilt für Rewind und Aufnahme)", "Wie das Bild aufgenommen wird: Monitor, Bildrate, Qualität. Gilt für Rewind-Clips und für die Dauer-Aufnahme." },
+            { "Rewind (Replay-Puffer)", "Rewind behält im Hintergrund immer die letzten Minuten. Erst wenn du „Clip speichern“ drückst, wird daraus eine Datei." },
+            { "Global (funktionieren auch im Spiel)", "Diese Tasten gelten überall in Windows, auch wenn ein Spiel im Vordergrund ist." },
+            { "In der Bibliothek", "Feste Tasten im Hauptfenster, wenn ein oder mehrere Clips ausgewählt sind." },
+            { "Im Editor", "Tasten im Schnitt-Editor. Feld anklicken und die neue Taste drücken." },
+            { "Dauerhafte Aufnahme", "Nimmt ohne Zeitlimit auf, bis du stoppst – anders als Rewind, das nur die letzten Minuten behält." },
+            { "Screenshots", "Wohin Screenshots gespeichert werden und in welchem Format." },
+            { "Speicherort", "Wo deine Clips liegen, wie sie sortiert werden und wie viel Platz sie höchstens belegen." },
+            { "Schnitte", "Was beim Speichern aus dem Schnitt-Editor und bei „Für Discord“ passiert." },
+            { "Schnell-Tags", "Eigene Stichwörter wie „Clutch“ oder „Fail“, mit denen du Clips markierst und später wiederfindest." },
+            { "Tonspuren", "Jede Zeile wird eine eigene Tonspur im Clip. So kannst du z.B. Discord später im Editor leiser machen oder ganz entfernen." },
+            { "Spur bearbeiten", "Name, Quelle und Lautstärke der links ausgewählten Spur." },
+            { "Pegel und Test", "Zeigt live, ob auf jeder Spur Ton ankommt. Der Test speichert nichts." },
+            { "Farben", "Die zwei Farben der ganzen Oberfläche. Änderungen siehst du sofort." },
+            { "Vorschau", "Nur zum Anschauen: So sehen Knöpfe, Schalter und Regler mit deinen Farben aus. Hier wird nichts eingestellt." },
+            { "Schrift", "Schriftart der ganzen Oberfläche." },
+            { "Animationen", "Wie viel sich in der Oberfläche bewegt. „Reduziert“ oder „Aus“ hilft auf langsameren PCs. Die Aufnahme ist davon nicht betroffen." },
+            { "Sound", "Welcher Ton bei welchem Ereignis kommt. „Anhören“ spielt ihn ab, „Eigene Datei …“ nimmt deinen eigenen Sound." },
+            { "Einblendungen", "Kurze Hinweise über dem Spiel, z.B. „Clip gespeichert“, und die Mini-Anzeige." },
+            { "Aufnahme-Puffer", "Zwischenspeicher für Rewind, wenn er auf der Platte statt im Arbeitsspeicher liegt." },
+            { "FFmpeg (Encoder)", "Das Programm, das Bild und Ton in eine Videodatei schreibt. ReplayClip lädt es bei Bedarf selbst." },
+            { "Verhalten", "Was beim Starten und Schließen von ReplayClip passiert." },
+        };
 
         static void SetDeep(Control c, string h)
         {
@@ -455,13 +529,11 @@ namespace ReplayClip
 
         static Label Dim(string text, int maxW) { return Ui.Hint(text, Px(maxW)); }
 
-        /// <summary>Kurze graue Zeile – die ausführliche Erklärung kommt beim Drüberfahren (statt ganzer Textblöcke).</summary>
-        static Label More(string shortText, string details, int maxW = 600)
+        /// <summary>Kurze graue Zeile – die ausführliche Erklärung steckt im Info-Symbol dahinter.</summary>
+        static Control More(string shortText, string details, int maxW = 600)
         {
-            var l = Dim(shortText + "  …", maxW);
-            l.Cursor = Cursors.Help;
-            Tips.Set(l, details);
-            return l;
+            var l = Dim(shortText, maxW);
+            return Ui.Flow(l, new InfoDot(details) { Margin = new Padding(Px(4), 0, 0, 0) });
         }
 
         // ======================= Seiten =======================
@@ -710,7 +782,7 @@ namespace ReplayClip
             var copy = new FxToggle { Text = "Screenshot auch in die Zwischenablage legen", Checked = settings.ShotCopy };
             copy.CheckedChanged += (s, e) => { settings.ShotCopy = copy.Checked; settings.Save(); };
             Ui.Row(g, "", copy);
-            Ui.Row(g, null, More("Tipps zu Screenshots", "Tastenkürzel unter „Tastenkürzel“ (Standard Alt+F12) – funktioniert in jedem Modus.\nAufgenommen wird der Monitor aus „Aufnahme“.\nDoppelklick auf einen Screenshot öffnet den Bild-Editor (zuschneiden, Größe, Format).\nDen Auslöser-Sound wählst du unter „Sound & Hinweise“."));
+            Ui.Row(g, null, More("Tipps zu Screenshots", "Tastenkürzel unter „Tastenkürzel“ (Standard Alt+F7) – funktioniert in jedem Modus.\nAufgenommen wird der Monitor aus „Aufnahme“.\nDoppelklick auf einen Screenshot öffnet den Bild-Editor (zuschneiden, Größe, Format).\nDen Auslöser-Sound wählst du unter „Sound & Hinweise“."));
             Stack(page, Ui.Group("Screenshots", g));
             return page;
         }
@@ -858,8 +930,9 @@ namespace ReplayClip
             Ui.Row(colors, "Sekundärfarbe", swSecondary);
             Ui.Row(colors, null, Ui.Button("refresh", "Standardfarben", (s, e) =>
             {
-                swAccent.Value = Color.FromArgb(46, 204, 113);
-                swSecondary.Value = Color.FromArgb(77, 163, 255);
+                var std = new Settings();
+                swAccent.Value = Color.FromArgb(std.AccentArgb);
+                swSecondary.Value = Color.FromArgb(std.SecondaryArgb);
                 ColorsChanged();
             }));
             swAccent.ValueChanged += (s, e) => ColorsChanged();
@@ -945,7 +1018,7 @@ namespace ReplayClip
             Ui.Row(snd, "Eigene Datei", soundFileRow);
             chkHotkeySound = new FxToggle();   // ersetzt durch eigene Sound-Zeile "Hotkey gedrückt"
             SoundRow(snd, "Hotkey gedrückt", () => settings.PressSound, v => settings.PressSound = v, () => settings.PressSoundFile, v => settings.PressSoundFile = v);
-            SoundRow(snd, "Screenshot", () => settings.ShotSoundId, v => settings.ShotSoundId = v, () => settings.ShotSoundFile, v => settings.ShotSoundFile = v);
+            SoundRow(snd, "Screenshot gemacht", () => settings.ShotSoundId, v => settings.ShotSoundId = v, () => settings.ShotSoundFile, v => settings.ShotSoundFile = v);
             SoundRow(snd, "Aufnahme startet", () => settings.RecStartSound, v => settings.RecStartSound = v, () => settings.RecStartSoundFile, v => settings.RecStartSoundFile = v);
             SoundRow(snd, "Aufnahme gespeichert", () => settings.RecStopSound, v => settings.RecStopSound = v, () => settings.RecStopSoundFile, v => settings.RecStopSoundFile = v);
             trkSoundVol = new FxSlider { Minimum = 0, Maximum = 100, Width = Px(240), DefaultValue = 70, SmallChange = 5 };
@@ -1010,7 +1083,7 @@ namespace ReplayClip
             {
                 if (loading) return;
                 settings.HotkeySound = chkHotkeySound.Checked; settings.Save();
-                if (chkHotkeySound.Checked) SoundFx.Play("press", null, settings.SoundVolume, settings);
+                if (chkHotkeySound.Checked) SoundFx.Play("einrasten", null, settings.SoundVolume, settings);
             };
             chkErrorSound.CheckedChanged += (s, e) => { if (!loading) { settings.ErrorSound = chkErrorSound.Checked; settings.Save(); } };
             chkOverlay.CheckedChanged += (s, e) => { if (!loading) { settings.OverlayToast = chkOverlay.Checked; settings.Save(); } };
@@ -1115,17 +1188,11 @@ namespace ReplayClip
             cmbRel.SelectedIndex = settings.RelaunchOpens;
             cmbRel.SelectedIndexChanged += (s, e) => { settings.RelaunchOpens = cmbRel.SelectedIndex; settings.Save(); };
             Ui.Row(beh, "Erneut starten", cmbRel);
-            var chkDisc = new FxToggle { Text = "Discord-Status anzeigen", Checked = settings.DiscordPresence, MaximumSize = new Size(Px(560), 0) };
-            chkDisc.CheckedChanged += (s, e) => { settings.DiscordPresence = chkDisc.Checked; settings.Save(); };
-            Ui.Row(beh, null, chkDisc);
-            var txtDisc = new TextBox { Text = settings.DiscordAppId };
-            txtDisc.TextChanged += (s, e) => { settings.DiscordAppId = txtDisc.Text.Trim(); settings.Save(); };
-            Ui.Row(beh, "Discord-App-ID", Ui.Field(txtDisc, Px(300), Settings.DefaultDiscordAppId.Length > 0 ? "leer = eingebaute ReplayClip-App" : "Application ID aus dem Discord Developer Portal", "game"));
             var chkSplash = new FxToggle { Text = "Startanimation", Checked = settings.StartAnimation };
             chkSplash.CheckedChanged += (s, e) => { settings.StartAnimation = chkSplash.Checked; settings.Save(); };
             Ui.Row(beh, null, chkSplash);
             Stack(page, Ui.Group("Verhalten", beh));
-            chkAutostart.CheckedChanged += (s, e) => { if (!loading) SetAutostart(chkAutostart.Checked); };
+            chkAutostart.CheckedChanged += (s, e) => { if (loading) return; string err = Autostart.Set(chkAutostart.Checked); if (err != null) FxDialog.Info(this, "Autostart", "Autostart konnte nicht gesetzt werden: " + err, "error"); };
             chkMinimized.CheckedChanged += (s, e) => { if (!loading) { settings.StartMinimized = chkMinimized.Checked; settings.Save(); } };
             return page;
         }
@@ -1318,7 +1385,7 @@ namespace ReplayClip
 
             txtBufferDir.Text = settings.BufferDir;
             UpdateFfmpegState();
-            chkAutostart.Checked = GetAutostart();
+            chkAutostart.Checked = Autostart.Get();
             chkMinimized.Checked = settings.StartMinimized;
             chkUpdate.Checked = settings.UpdateCheck;
             txtRepo.Text = settings.UpdateRepo;
@@ -1446,7 +1513,7 @@ namespace ReplayClip
 
             trkVolume = new FxSlider { Minimum = 0, Maximum = 500, Width = Px(260), SmallChange = 5, LargeChange = 25, DefaultValue = 100 };
             lblVolume = new Label { AutoSize = true, Margin = new Padding(Px(8), Px(6), 0, 0), Tag = "keep", ForeColor = Theme.Text };
-            Ui.Row(ed, "Lautstärke", Ui.Flow(trkVolume, lblVolume));
+            Ui.Row(ed, "Spur-Lautstärke", Ui.Flow(trkVolume, lblVolume));
             chkDenoise = new FxToggle { Text = "Rauschunterdrückung" };
             Ui.Row(ed, "", chkDenoise);
 
@@ -1614,9 +1681,9 @@ namespace ReplayClip
             bool mic = t.Type == TrackType.Microphone;
             bool apps = t.Type == TrackType.Apps;
             cmbDevice.Parent.Visible = mic;
-            if (lblDevice != null) lblDevice.Visible = mic;
+            ShowLabel(lblDevice, mic);
             appsPanel.Visible = apps;
-            if (lblApps != null) lblApps.Visible = apps;
+            ShowLabel(lblApps, apps);
         }
 
         void LoadDevices()
@@ -1970,10 +2037,14 @@ namespace ReplayClip
                 lblFfmpegState.ForeColor = Theme.Danger;
             }
         }
+    }
 
+    /// <summary>Eintrag „Mit Windows starten“ (Registry, nur für den angemeldeten Benutzer).</summary>
+    static class Autostart
+    {
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
-        static bool GetAutostart()
+        public static bool Get()
         {
             try
             {
@@ -1983,7 +2054,8 @@ namespace ReplayClip
             catch { return false; }
         }
 
-        void SetAutostart(bool on)
+        /// <summary>Setzen oder entfernen. Liefert die Fehlermeldung oder null.</summary>
+        public static string Set(bool on)
         {
             try
             {
@@ -1992,8 +2064,9 @@ namespace ReplayClip
                     if (on) k.SetValue("ReplayClip", "\"" + Application.ExecutablePath + "\" --minimized");
                     else k.DeleteValue("ReplayClip", false);
                 }
+                return null;
             }
-            catch (Exception ex) { FxDialog.Info(this, "Autostart", "Autostart konnte nicht gesetzt werden: " + ex.Message, "error"); }
+            catch (Exception ex) { Log.Warn("Autostart: " + ex.Message); return ex.Message; }
         }
     }
 }

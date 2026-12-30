@@ -19,7 +19,7 @@ if "%CI%"=="0" (
 )
 "%CSC%" /nologo /codepage:65001 /target:winexe /platform:x64 /unsafe /optimize+ /win32icon:src\app.ico /out:ReplayClip.exe ^
   /resource:src\fonts\Inter-Regular.ttf,Inter-Regular.ttf /resource:src\fonts\Inter-Medium.ttf,Inter-Medium.ttf ^
-  /resource:src\fonts\Inter-SemiBold.ttf,Inter-SemiBold.ttf /resource:src\fonts\Inter-Bold.ttf,Inter-Bold.ttf ^
+  /resource:src\fonts\Inter-SemiBold.ttf,Inter-SemiBold.ttf /resource:src\fonts\Inter-Bold.ttf,Inter-Bold.ttf @src\sounds\sounds.rsp ^
   /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:Microsoft.VisualBasic.dll /r:System.dll /r:System.Core.dll src\*.cs
 if errorlevel 1 (
   echo.

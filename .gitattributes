@@ -5,3 +5,5 @@
 *.yml text
 *.ttf binary
 *.ico binary
+*.wav binary
+*.rsp text eol=crlf
