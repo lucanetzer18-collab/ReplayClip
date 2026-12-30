@@ -6,12 +6,11 @@ Schlanker Replay-Buffer für Windows 11 – wie NVIDIA Instant Replay, aber mit 
 ## Funktionen
 
 - **Zwei Modi** (oben umschaltbar) plus Screenshot-Knopf:
-  - **Rewind** – behält immer die letzten 1–20 Minuten, **Alt+F10** speichert den Clip
-  - **Aufnahme** – dauerhaft aufnehmen (z.B. Turniere), **Alt+F9** Start/Stopp, eigener Speicherort
-  - **Screenshot** – jederzeit **Alt+F12**, eigener Speicherort und Ordnerstruktur, Bild-Editor (zuschneiden, Größe, Format)
+  - **Rewind** – behält immer die letzten 1–20 Minuten, **Alt+F5** speichert den Clip
+  - **Aufnahme** – dauerhaft aufnehmen (z.B. Turniere), **Alt+F6** Start/Stopp, eigener Speicherort
+  - **Screenshot** – jederzeit **Alt+F7**, eigener Speicherort und Ordnerstruktur, Bild-Editor (zuschneiden, Größe, Format)
 - **Seitenleiste** (**Alt+Z**, wie früher das NVIDIA-Overlay): Status, Clip/Aufnahme/Screenshot und die neuesten Clips – ohne das große Fenster zu laden
 - **Puffer im RAM** (automatisch, schont die SSD) oder auf der Platte; Rewind auf Wunsch nur, wenn z.B. Discord läuft
-- **Discord-Status** wie bei Medal: „Clipt Minecraft · mit ReplayClip“
 - Bild über Desktop Duplication + Grafikkarten-Encoder: **NVIDIA** (NVENC), **AMD** (AMF), **Intel/Onboard** (Quick Sync) – oder ohne Grafikkarte über den Prozessor
 - Bis zu 6 **getrennte Tonspuren**, z.B. Discord / restlicher PC-Sound / Mikrofon, Lautstärke je Spur bis 500 %
 - **Bibliothek**: Ordner je Spiel, Kachel- und Listenansicht, Tags mit eigenen Farben, Schnell-Tags 1–9, Favoriten, Drag & Drop nach Discord
@@ -51,6 +50,7 @@ Der Quellcode liegt in `src/` (C# 5, WinForms, .NET Framework 4.8).
 ## Drittanbieter
 
 - **FFmpeg** wird nicht mitgeliefert, sondern beim ersten Start heruntergeladen ([BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds)).
+- **Sounds** aus dem SFX Kit von Wyzowl, CC0 1.0 (`src/sounds/LICENSE-Sounds.txt`).
 - Schrift **Inter** – © The Inter Project Authors, SIL Open Font License 1.1 (`src/fonts/LICENSE-Inter.txt`).
 
 ## Lizenz

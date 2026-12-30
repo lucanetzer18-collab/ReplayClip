@@ -75,12 +75,12 @@ namespace ReplayClip
             bRewind = Ui.Button("pause", "Rewind", (s, e) => { host.QToggleRewind(); UpdateState(); });
             bLib = Ui.Button("library", "Bibliothek", (s, e) => { HideNow(); host.QOpenMain(); });
             bSettings = Ui.Button("settings", "Optionen", (s, e) => { HideNow(); host.QOpenSettings(); });
-            foreach (var b in new[] { bRewind, bLib, bSettings }) { b.AutoSize = false; b.Kind = FxKind.Ghost; }
+            foreach (var b in new[] { bRewind, bLib, bSettings }) { b.AutoSize = false; b.Radius = 12; }
             bRewind.Bounds = new Rectangle(pad, by, bw, bh);
             bLib.Bounds = new Rectangle(pad + bw + gap, by, bw, bh);
             bSettings.Bounds = new Rectangle(pad + (bw + gap) * 2, by, bw, bh);
 
-            list = new ClipRows(thumbs) { Location = new Point(0, by + bh + Theme.S(52)), Width = w };
+            list = new ClipRows(thumbs) { Location = new Point(0, by + bh + Theme.S(52)), Width = w - Theme.S(3) };
             list.Open += p => { HideNow(); host.QOpenClip(p); };
             list.Folder += p => { HideNow(); Shell.SelectInExplorer(p); };
             list.MenuOpened += open => menuOpen = open;
@@ -299,12 +299,18 @@ namespace ReplayClip
 
         static string Ram(long b) { return b >= 1L << 30 ? (b / 1073741824.0).ToString("0.0") + " GB" : (b >> 20) + " MB"; }
 
+        /// <summary>Hintergrund-Verlauf der Leiste. Knöpfe und Liste zeichnen damit ihre Ecken passend – sonst sieht man eckige Kästen.</summary>
+        public void PaintBackdrop(Graphics g, int top, Rectangle area)
+        {
+            using (var b = new LinearGradientBrush(new Rectangle(0, -top, Math.Max(1, Width), Height + 1), Gfx.Light(Theme.Panel, 0.02f), Theme.Bg, 90f)) g.FillRectangle(b, area);
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             int W = Width, pad = Theme.S(18);
-            using (var b = new LinearGradientBrush(new Rectangle(0, 0, W, Height + 1), Gfx.Light(Theme.Panel, 0.02f), Theme.Bg, 90f)) g.FillRectangle(b, ClientRectangle);
+            PaintBackdrop(g, 0, ClientRectangle);
             using (var b = Gfx.Gradient(new RectangleF(W - Theme.S(3), 0, Theme.S(3), Height), Theme.Accent, Theme.Secondary, 90)) g.FillRectangle(b, W - Theme.S(3), 0, Theme.S(3), Height);
             // Kopf: Logo + Name
             var lr = new RectangleF(pad, Theme.S(20), Theme.S(30), Theme.S(30));
@@ -413,6 +419,8 @@ namespace ReplayClip
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            var bar = Parent as QuickBar;
+            if (bar != null) bar.PaintBackdrop(g, Top, ClientRectangle);
             float h = hover.Value, p = press.Value;
             float inset = p * Theme.S(2);
             var r = new RectangleF(inset, inset, Width - 1 - inset * 2, Height - 1 - inset * 2);
@@ -490,7 +498,8 @@ namespace ReplayClip
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            g.Clear(Theme.Bg);
+            var bar = Parent as QuickBar;
+            if (bar != null) bar.PaintBackdrop(g, Top, ClientRectangle); else g.Clear(Theme.Bg);
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.InterpolationMode = InterpolationMode.HighQualityBilinear;
             int pad = Theme.S(18), rh = RowH;

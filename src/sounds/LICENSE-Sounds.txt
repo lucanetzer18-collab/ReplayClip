@@ -1,0 +1,5 @@
+Die WAV-Dateien in diesem Ordner stammen aus dem "SFX Kit" von Wyzowl
+(https://github.com/wyzowl/sfx-kit), veröffentlicht unter CC0 1.0 Universal (gemeinfrei):
+https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+Für ReplayClip nur gekürzt, in der Lautstärke angeglichen und nach WAV umgewandelt.

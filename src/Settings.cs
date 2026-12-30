@@ -62,23 +62,25 @@ namespace ReplayClip
         public int AudioOffsetMs = 0;          // positiv = Ton später
 
         public uint SaveHotkeyMods = Native.MOD_ALT;
-        public int SaveHotkeyKey = 0x79;       // F10
+        public int SaveHotkeyKey = 0x74;       // F5
         public uint ToggleHotkeyMods = Native.MOD_ALT;   // Aufnahme starten/stoppen
-        public int ToggleHotkeyKey = 0x78;     // F9
+        public int ToggleHotkeyKey = 0x75;     // F6
 
         public string SaveDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "ReplayClip");
         public string BufferDir = Path.Combine(AppDataDir, "Puffer");
         public string FfmpegPath = "";
 
-        public bool StartMinimized = false;
+        public bool StartMinimized = true;
+        /// <summary>Allererster Start (es gab noch keine Einstellungsdatei).</summary>
+        public bool IsNew;
         public bool NotifySound = true;
         public bool NotifyBalloon = false;
         public bool ResetBufferAfterSave = true;
 
         // Aussehen
         public int AccentArgb = unchecked((int)0xFF966EFF);     // Violett
-        public int SecondaryArgb = unchecked((int)0xFFFF4D8D);  // Pink
-        public int SettingsVersion = 2;
+        public int SecondaryArgb = unchecked((int)0xFF22D3EE);  // Cyan
+        public int SettingsVersion = 3;
 
         // ---- Modi ----
         public int Mode = 0;                   // 0 = Rewind (Replay-Puffer), 1 = Aufnahme (dauerhaft)
@@ -109,14 +111,10 @@ namespace ReplayClip
         public bool ClipLimitProtect = true;   // Favoriten und Clips mit Tags nie automatisch löschen
         public bool OnboardingDone = false;    // Kurzanleitung beim ersten Start gezeigt
         public bool RewindPaused = false;      // Rewind-Puffer pausiert (Einstellungen)
-        public bool DiscordPresence = true;    // Discord-Status „Clipt Minecraft · mit ReplayClip“
-        public string DiscordAppId = "";       // Discord-Application-ID (leer = eingebaute)
-        public const string DefaultDiscordAppId = "1587877381857874023";   // Discord-App „ReplayClip“
-        public string DiscordId { get { return string.IsNullOrEmpty(DiscordAppId) ? DefaultDiscordAppId : DiscordAppId.Trim(); } }
         public uint QuickHotkeyMods = Native.MOD_ALT;   // Seitenleiste
         public int QuickHotkeyKey = 0x5A;                // Z (wie früher das NVIDIA-Overlay)
-        public int TrayClickOpens = 0;         // Klick aufs Tray-Symbol: 0 = Seitenleiste, 1 = Hauptfenster
-        public int RelaunchOpens = 0;          // erneuter Start (Startmenü/Suche), wenn schon im Hintergrund: 0 = Seitenleiste, 1 = Hauptfenster
+        public int TrayClickOpens = 1;         // Klick aufs Tray-Symbol: 0 = Seitenleiste, 1 = Hauptfenster
+        public int RelaunchOpens = 1;          // erneuter Start (Startmenü/Suche), wenn schon im Hintergrund: 0 = Seitenleiste, 1 = Hauptfenster
         public bool UiSounds = true;           // dezente Klick-/Navigations-Sounds in der Oberfläche
         public int UiSoundVolume = 40;
         public bool StatusPill = false;        // kleine Anzeige im Spiel: Rewind/Aufnahme läuft
@@ -175,21 +173,21 @@ namespace ReplayClip
         public bool ShotCopy = true;           // Screenshot auch in die Zwischenablage
         public bool ShotSound = true;
         public uint ShotHotkeyMods = Native.MOD_ALT;
-        public int ShotHotkeyKey = 0x7B;       // F12
+        public int ShotHotkeyKey = 0x76;       // F7
         public int FontChoice = 0;             // 0 Inter, 1 Segoe UI Variable, 2 Bahnschrift, 3 Segoe UI
         public int Animations = 0;             // 0 voll, 1 reduziert, 2 aus
 
         // Sound & Hinweise
-        public string SaveSound = "pling";     // off, pling, double, camera, coin, bell, chime, pop, windows, file
+        public string SaveSound = "marimba";   // Ids siehe SoundFx.Choices
         public string SaveSoundFile = "";
         public int SoundVolume = 70;
         public bool ErrorSound = true;
         public bool HotkeySound = true;
         // Sounds je Ereignis (Id aus SoundFx.Choices, "file" = eigene Datei, "off" = aus)
-        public string PressSound = "press", PressSoundFile = "";
-        public string ShotSoundId = "camera", ShotSoundFile = "";
+        public string PressSound = "einrasten", PressSoundFile = "";
+        public string ShotSoundId = "spiegelreflex", ShotSoundFile = "";
         public string RecStartSound = "blip", RecStartSoundFile = "";
-        public string RecStopSound = "success", RecStopSoundFile = "";
+        public string RecStopSound = "akkord", RecStopSoundFile = "";
         // Updates (GitHub Releases)
         public bool UpdateCheck = true;
         public string UpdateRepo = Updater.DefaultRepo;
@@ -308,8 +306,6 @@ namespace ReplayClip
             w("CloseNotice", CloseNotice);
             w("UiSounds", UiSounds);
             w("QuickHotkeyMods", QuickHotkeyMods);
-            w("DiscordPresence", DiscordPresence);
-            w("DiscordAppId", DiscordAppId);
             w("QuickHotkeyKey", QuickHotkeyKey);
             w("TrayClickOpens", TrayClickOpens);
             w("RelaunchOpens", RelaunchOpens);
@@ -390,7 +386,7 @@ namespace ReplayClip
 
         public static Settings Load()
         {
-            if (!File.Exists(FilePath)) return CreateDefault();
+            if (!File.Exists(FilePath)) { var fresh = CreateDefault(); fresh.IsNew = true; return fresh; }
             var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             try
             {
@@ -432,15 +428,15 @@ namespace ReplayClip
             s.SecondaryArgb = GetInt(d, "SecondaryArgb", s.SecondaryArgb);
             s.FontChoice = Math.Max(0, Math.Min(3, GetInt(d, "FontChoice", 0)));
             s.Animations = Math.Max(0, Math.Min(2, GetInt(d, "Animations", 0)));
-            s.SaveSound = GetStr(d, "SaveSound", s.NotifySound ? "pling" : "off");
+            s.SaveSound = GetStr(d, "SaveSound", s.NotifySound ? "marimba" : "off");
             s.SaveSoundFile = GetStr(d, "SaveSoundFile", "");
             s.SoundVolume = Math.Max(0, Math.Min(100, GetInt(d, "SoundVolume", 70)));
             s.ErrorSound = GetBool(d, "ErrorSound", true);
             s.HotkeySound = GetBool(d, "HotkeySound", true);
-            s.PressSound = GetStr(d, "PressSound", s.HotkeySound ? "press" : "off"); s.PressSoundFile = GetStr(d, "PressSoundFile", "");
-            s.ShotSoundId = GetStr(d, "ShotSoundId", GetBool(d, "ShotSound", true) ? "camera" : "off"); s.ShotSoundFile = GetStr(d, "ShotSoundFile", "");
+            s.PressSound = GetStr(d, "PressSound", s.HotkeySound ? "einrasten" : "off"); s.PressSoundFile = GetStr(d, "PressSoundFile", "");
+            s.ShotSoundId = GetStr(d, "ShotSoundId", GetBool(d, "ShotSound", true) ? "spiegelreflex" : "off"); s.ShotSoundFile = GetStr(d, "ShotSoundFile", "");
             s.RecStartSound = GetStr(d, "RecStartSound", "blip"); s.RecStartSoundFile = GetStr(d, "RecStartSoundFile", "");
-            s.RecStopSound = GetStr(d, "RecStopSound", "success"); s.RecStopSoundFile = GetStr(d, "RecStopSoundFile", "");
+            s.RecStopSound = GetStr(d, "RecStopSound", "akkord"); s.RecStopSoundFile = GetStr(d, "RecStopSoundFile", "");
             s.UpdateCheck = GetBool(d, "UpdateCheck", true);
             s.UpdateRepo = GetStr(d, "UpdateRepo", Updater.DefaultRepo).Trim();
             // Platzhalter aus alten Versionen durch das fest eingebaute Repo ersetzen
@@ -503,11 +499,9 @@ namespace ReplayClip
             s.CloseNotice = Math.Max(0, Math.Min(2, GetInt(d, "CloseNotice", 0)));
             s.UiSounds = GetBool(d, "UiSounds", true);
             s.QuickHotkeyMods = (uint)GetInt(d, "QuickHotkeyMods", (int)s.QuickHotkeyMods);
-            s.DiscordPresence = GetBool(d, "DiscordPresence", true);
-            s.DiscordAppId = GetStr(d, "DiscordAppId", "");
             s.QuickHotkeyKey = GetInt(d, "QuickHotkeyKey", s.QuickHotkeyKey);
-            s.TrayClickOpens = Math.Max(0, Math.Min(1, GetInt(d, "TrayClickOpens", 0)));
-            s.RelaunchOpens = Math.Max(0, Math.Min(1, GetInt(d, "RelaunchOpens", 0)));
+            s.TrayClickOpens = Math.Max(0, Math.Min(1, GetInt(d, "TrayClickOpens", s.TrayClickOpens)));
+            s.RelaunchOpens = Math.Max(0, Math.Min(1, GetInt(d, "RelaunchOpens", s.RelaunchOpens)));
             s.UiSoundVolume = Math.Max(0, Math.Min(100, GetInt(d, "UiSoundVolume", 40)));
             s.StatusPill = GetBool(d, "StatusPill", false);
             s.StatusPillPos = Math.Max(0, Math.Min(3, GetInt(d, "StatusPillPos", 1)));
@@ -537,7 +531,17 @@ namespace ReplayClip
                 }
                 s.ToggleHotkeyMods = Native.MOD_ALT;
                 s.ToggleHotkeyKey = 0x78; // F9
-                s.SettingsVersion = 2;
+            }
+            if (s.SettingsVersion < 3)
+            {
+                // 27.1.3: alle eingebauten Sounds ausgetauscht. "success" war der Standard für "Aufnahme gespeichert".
+                if (s.RecStopSound == "success") s.RecStopSound = "akkord";
+                s.SaveSound = SoundFx.Migrate(s.SaveSound);
+                s.PressSound = SoundFx.Migrate(s.PressSound);
+                s.ShotSoundId = SoundFx.Migrate(s.ShotSoundId);
+                s.RecStartSound = SoundFx.Migrate(s.RecStartSound);
+                s.RecStopSound = SoundFx.Migrate(s.RecStopSound);
+                s.SettingsVersion = 3;
             }
             return s;
         }

@@ -1311,7 +1311,7 @@ namespace ReplayClip
             {
                 lblExport.ForeColor = Theme.Danger;
                 lblExport.Text = "Fehler: " + error;
-                SoundFx.Play("error", null, 60, Settings.Load());
+                SoundFx.Play("fehler", null, 60, Settings.Load());
                 if (background)
                 {
                     // Fehler: Editor wieder zeigen, damit man es nochmal versuchen kann
