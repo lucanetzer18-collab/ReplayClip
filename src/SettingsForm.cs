@@ -327,7 +327,7 @@ namespace ReplayClip
             { "Seitenleiste", "Öffnet die Schnell-Leiste am linken Bildschirmrand: Status, Clip speichern, Aufnahme, Screenshot und die neuesten Clips – ohne das große Fenster. Standard Alt+Z." },
             { "Klick aufs Tray-Symbol", "Was ein einfacher Klick aufs ReplayClip-Symbol unten rechts öffnet. Doppelklick öffnet immer das Hauptfenster." },
             { "Erneut starten", "Läuft ReplayClip schon im Hintergrund und du startest es nochmal (Startmenü, Windows-Suche, Verknüpfung): Seitenleiste oder Hauptfenster. Die Seitenleiste lädt die Bibliothek gar nicht erst – spart RAM." },
-            { "Discord-App-ID", "Die Application ID einer Discord-App namens „ReplayClip“ (discord.com/developers → New Application). Der App-Name steht im Status oben, darunter „Clipt <Spiel> · mit ReplayClip“." },
+            { "Discord-App-ID", "Normalerweise leer lassen – dann nutzt ReplayClip die eingebaute App „ReplayClip“. Nur für eine eigene Discord-App die Application ID eintragen." },
             { "Discord-Status anzeigen", "Zeigt in Discord bei deinem Profil an, was du gerade clipst – z.B. „Clipt Minecraft · mit ReplayClip“. Erkennt Spiele im Vollbild/randlos und die Programme aus „Rewind nur, wenn …“. Ist Discord zu, passiert nichts." },
             { "Fenster schließen", "Was beim Schließen des Fensters passiert: ReplayClip läuft im Infobereich (Tray) weiter. Hier wählst du, ob und wie das angezeigt wird." },
             { "ffmpeg.exe", "FFmpeg macht die eigentliche Aufnahme. „Herunterladen“ richtet es automatisch ein." },

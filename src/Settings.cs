@@ -111,7 +111,7 @@ namespace ReplayClip
         public bool RewindPaused = false;      // Rewind-Puffer pausiert (Einstellungen)
         public bool DiscordPresence = true;    // Discord-Status „Clipt Minecraft · mit ReplayClip“
         public string DiscordAppId = "";       // Discord-Application-ID (leer = eingebaute)
-        public const string DefaultDiscordAppId = "";
+        public const string DefaultDiscordAppId = "1587877381857874023";   // Discord-App „ReplayClip“
         public string DiscordId { get { return string.IsNullOrEmpty(DiscordAppId) ? DefaultDiscordAppId : DiscordAppId.Trim(); } }
         public uint QuickHotkeyMods = Native.MOD_ALT;   // Seitenleiste
         public int QuickHotkeyKey = 0x5A;                // Z (wie früher das NVIDIA-Overlay)

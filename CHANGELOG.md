@@ -3,6 +3,9 @@
 Neue Einträge immer oben einfügen. Der Abschnitt mit der passenden Versionsnummer wird beim Release
 automatisch als Beschreibung übernommen und in der App beim Update angezeigt.
 
+## 27.1.2
+- **Discord-Status ist jetzt fest eingebaut**: Läuft Discord, steht bei deinem Profil automatisch z.B. **„Clipt Minecraft · mit ReplayClip“** – keine App-ID mehr nötig. Abschalten unter Einstellungen › Allgemein › „Discord-Status anzeigen“.
+
 ## 27.1.1
 - **Seitenleiste jetzt links** (wie bei NVIDIA) und **ohne Ruckeln**: Das Fenster selbst bewegt sich nicht mehr – eingeschoben wird nur ein Bild davon. Dadurch blitzt beim Öffnen nichts mehr auf dem Zweitmonitor auf, und die „Geister“-Bilder beim Ein-/Ausblenden sind weg (Windows' eigene Fenster-Animation ist für Seitenleiste, Startanimation, Einblendung und Mini-Anzeige aus).
 - **Bibliothek scrollt flüssiger**:

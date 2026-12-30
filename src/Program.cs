@@ -7,8 +7,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("ReplayClip")]
 [assembly: AssemblyDescription("Replay-Buffer mit Grafikkarten-Encoder und getrennten Tonspuren")]
 [assembly: AssemblyProduct("ReplayClip")]
-[assembly: AssemblyVersion("27.1.1.0")]
-[assembly: AssemblyFileVersion("27.1.1.0")]
+[assembly: AssemblyVersion("27.1.2.0")]
+[assembly: AssemblyFileVersion("27.1.2.0")]
 [assembly: ComVisible(false)]
 
 namespace ReplayClip
